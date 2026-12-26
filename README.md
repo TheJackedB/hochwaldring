@@ -27,16 +27,19 @@ Test: `node test/online.cjs` (Anleitung im Dateikopf).
 | `js/track.js` | Streckenverlauf (`PTS`), Höhen, Ideallinie, Tempoprofil |
 | `js/ai.js` | Gegner |
 | `js/net.js` | Online-Verbindung, Lobby, Weiterleitung |
-| `js/world.js` | Landschaft, Strecke, Bauten, Licht je Wetter |
+| `js/world.js` | Gelände, Berge, See, Strecke, Aufstellung der Bauten |
 | `js/ultra.js` | Nachbearbeitung der Stufe „Ultra“ (Umgebungsverdeckung, Leuchten, Sonnenstrahlen, Farben) |
 | `js/ultrafx.js` | Lichter, Funken, Fehlzündungen, glühende Bremsen, Laub |
-| `js/photo.js`, `textures/` | Fototexturen (CC0, Quellen in `textures/LICENSE.md`) |
+| `js/pbr.js` | Zehn Oberflächen aus je einer Höhenkarte: Farbe, Relief, Rauheit, Verdeckung; Helligkeiten in `ALBEDO` |
+| `js/air.js` | Himmel und Dunst nach Rayleigh, Mie und Ozon (`HAZE` = Dunstdichte) |
+| `js/light.js` | Sonnenstand `SUN`, Belichtung `EXPOSURE`, drei Schattenstufen, Bergschatten, Licht je Wetter |
+| `js/props.js` | Tribüne, Boxen, Brücken, Masten, Felsen |
 | `js/plants.js` | Bäume und Gras, nah als Modell, fern als Bild |
 | `js/cars.js`, `js/carstats.js` | Fahrwerte der fünf Autos, gemessene Statistik (nach Änderungen `node tools/carstats.mjs`) |
 | `js/bodies.js`, `js/carshape.js` | Maße der Straßenautos und die Rechenregel, die daraus Flächen macht |
 | `js/detail.js`, `js/parts.js`, `js/burger.js`, `js/carmodel.js` | Detailmodelle für nahe Autos, gemeinsame Bauteile, Burgermobil, einfaches Modell für ferne Autos und Spiegelungen |
 | `js/weather.js` | Wetter, Grip (`WEATHER`), Pfützenkarte |
-| `js/gfx.js` | Texturen, Nässe- und Schnee-Shader, Spiegelungen, Niederschlag |
+| `js/gfx.js` | Boden- und Bauteilshader, Nässe- und Schnee-Shader, Spiegelungen, Niederschlag |
 | `js/engine.js`, `js/flames.js` | Motorklang je Auto, Auspuffflammen und wann es knallt |
 | `js/audio.js` | Motor, Reifen, Regen, Schneewind; alles berechnet, keine Tondateien |
 | `js/rearview.js` | Rückspiegel |

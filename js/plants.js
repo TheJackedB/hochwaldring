@@ -28,9 +28,9 @@ function broad(seed, H, crown, n, lean = 1) {
 export const KINDS = 4;
 export class Trees {
   constructor(renderer, scene, list) {
-    const sp = sprays(), S = ({ roughnessMap, ...o }, k) => patch(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, ...o }), k), leafM = map => S({ map, vertexColors: true, alphaTest: .4 }, 'leaf'), B = bark(false), W = bark(true), wood = t => S({ ...t, side: THREE.FrontSide }, 'leafwood');
-    const beech = foliage(5, [104, 140, 54], 21, 2100), birch = foliage(8, [138, 158, 66], 14, 2300), spM = leafM(sp), bM = this.trunk = wood(B);
-    this.k = [{ ...broad(31, 9, 3.3, 190), lm: leafM(beech), wm: bM }, { ...spruce(32, 12, 2.9), lm: spM, wm: bM }, { ...broad(33, 10.5, 2.5, 150, .9), lm: leafM(birch), wm: wood(W) }, { ...spruce(34, 14, 2.1), lm: spM, wm: bM }];
+    const sp = sprays(), S = ({ roughnessMap, ...o }, k) => patch(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, ...o }), k), leafM = map => S({ map, vertexColors: true, alphaTest: .4 }, 'leaf'), W = bark();
+    const beech = foliage(5, [104, 140, 54], 21, 2100), birch = foliage(8, [138, 158, 66], 14, 2300), spM = leafM(sp), bM = S({ side: THREE.FrontSide }, 'trunk');
+    this.k = [{ ...broad(31, 9, 3.3, 190), lm: leafM(beech), wm: bM }, { ...spruce(32, 12, 2.9), lm: spM, wm: bM }, { ...broad(33, 10.5, 2.5, 150, .9), lm: leafM(birch), wm: S({ ...W, side: THREE.FrontSide }, 'leafwood') }, { ...spruce(34, 14, 2.1), lm: spM, wm: bM }];
     this.list = list; this.grid = new Map(); this.at = null; this.cap = 260; const o = new THREE.Object3D(), tiles = {};
     for (const t of list) { const q = Math.floor(t.x / 60) + ',' + Math.floor(t.z / 60); if (!this.grid.has(q)) this.grid.set(q, []); this.grid.get(q).push(t); (tiles[Math.floor(t.x / 420) + ',' + Math.floor(t.z / 420) + ',' + t.k] ??= []).push(t); o.position.set(t.x, t.y, t.z); o.rotation.y = t.r; o.scale.set(t.s, t.s * t.h, t.s); o.updateMatrix(); t.m = o.matrix.clone(); }
     for (const k of this.k) { k.far = S({ map: this.bake(renderer, k), color: 0xffffff, alphaTest: .3 }, 'leaffar'); k.farG = this.cross(k); k.near = [new THREE.InstancedMesh(k.leaf, k.lm, this.cap), new THREE.InstancedMesh(k.wood, k.wm, this.cap)]; for (const m of k.near) { m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.layers.set(3); m.setColorAt(0, new THREE.Color()); scene.add(m); } }
@@ -38,7 +38,7 @@ export class Trees {
   }
   // Baum von der Seite in eine Textur rendern (nur Farbe und Verschattung, Licht kommt später)
   bake(renderer, k) {
-    const rt = new THREE.WebGLRenderTarget(512, 1024, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 }), sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-k.W, k.W, k.H, -.4, -50, 50), M = (m, v) => new THREE.MeshBasicMaterial({ map: m.map, vertexColors: v, side: THREE.DoubleSide, alphaTest: v ? .4 : 0 });
+    const rt = new THREE.WebGLRenderTarget(512, 1024, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 }), sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-k.W, k.W, k.H, -.4, -50, 50), M = (m, v) => new THREE.MeshBasicMaterial({ map: m.map, color: m.map ? 0xffffff : 0x5a4a3c, vertexColors: v, side: THREE.DoubleSide, alphaTest: v ? .4 : 0 });
     sc.add(new THREE.Mesh(k.leaf, M(k.lm, true)), new THREE.Mesh(k.wood, M(k.wm, false))); const old = new THREE.Color(), a = renderer.getClearAlpha(), tm = renderer.toneMapping; renderer.getClearColor(old); renderer.toneMapping = THREE.NoToneMapping;
     renderer.setClearColor(new THREE.Color(k.lm === this.k[1].lm ? 0x2a4c24 : 0x4c6428), 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(sc, cam); renderer.setRenderTarget(null); renderer.setClearColor(old, a); renderer.toneMapping = tm; return rt.texture;
   }
