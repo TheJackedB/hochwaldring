@@ -9,6 +9,7 @@ import { makeCar, ghostCar } from './carmodel.js';
 import { buildWorld, Effects } from './world.js';
 import { Sound } from './audio.js';
 import { SpeedBlur } from './speedfx.js';
+import { RearView } from './rearview.js';
 import { Net, cleanCode } from './net.js';
 const $ = id => document.getElementById(id), clamp = (v, a, b) => v < a ? a : v > b ? b : v, DT = 1 / 120;
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('hochwald.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('hochwald.' + k, JSON.stringify(v)); } catch { } } };
@@ -22,12 +23,12 @@ let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' }); }
 catch (e) { $('load').textContent = 'Dein Browser stellt kein WebGL bereit. Bitte Hardwarebeschleunigung aktivieren.'; throw e; }
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .82; renderer.shadowMap.enabled = true;
-const T = buildTrack(), scene = new THREE.Scene(), world = buildWorld(scene, renderer, T), fx = new Effects(scene), mirror = new Mirror(), cube = new CarCube(), precip = new Precip(scene), blur = new SpeedBlur(renderer), cam = new THREE.PerspectiveCamera(60, 1, .15, 4500), snd = new Sound(5);
+const T = buildTrack(), scene = new THREE.Scene(), world = buildWorld(scene, renderer, T), fx = new Effects(scene), mirror = new Mirror(), cube = new CarCube(), precip = new Precip(scene), blur = new SpeedBlur(renderer), rear = new RearView(renderer), cam = new THREE.PerspectiveCamera(60, 1, .15, 4500), snd = new Sound(5);
 cam.layers.enable(1); renderer.shadowMap.autoUpdate = false; const wx = { type: 'dry', level: 0 };
 let pr = Math.min(devicePixelRatio, 2);
 const size = () => { renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }; addEventListener('resize', size); size();
 
-const set = { mode: 'race', diff: '1', laps: '3', abs: true, tc: true, auto: true, steerAid: true, esp: true, blur: !matchMedia('(prefers-reduced-motion: reduce)').matches, color: 0, vol: 60, cam: 0, name: '', fill: true, weather: 'dry', gfx: '2', ...store.get('set', {}) };
+const set = { mode: 'race', diff: '1', laps: '3', abs: true, tc: true, auto: true, steerAid: true, esp: true, blur: !matchMedia('(prefers-reduced-motion: reduce)').matches, color: 0, vol: 60, cam: 0, name: '', fill: true, mir: true, weather: 'dry', gfx: '2', ...store.get('set', {}) };
 $('sw').innerHTML = COLORS.map((c, i) => `<label title="${c[2]}"><input type="radio" name="color" id="c-${i}" value="${i}" aria-label="${c[2]}"><i style="background:${c[0]}"></i></label>`).join('');
 $('rev').innerHTML = '<i></i>'.repeat(16);
 const cars = [{ name: 'Du', me: true, view: makeCar(COLORS[0][0], COLORS[0][1], '1') }, ...RIVALS.map(r => ({ name: r[0], view: makeCar(r[1], r[2], r[3]) }))];
@@ -95,10 +96,17 @@ function act(a) {
   if (a === 'cam') { set.cam = (set.cam + 1) % 3; store.set('set', set); camPos = null; }
   if (a === 'reset' && count <= 0) { me.valid = false; put(me, me.car.q.s, 0); steerX = 0; say('Runde ungültig', 1.5); }
 }
+const gamepad = () => [...(navigator.getGamepads?.() ?? [])].find(g => g?.connected);
+// Umsehen: rechter Stick (links/rechts und hoch/runter), Stick gedrückt = nach hinten. Loslassen zentriert.
+const look = { yaw: 0, pitch: 0 }, stick = v => Math.abs(v) < .12 ? 0 : Math.sign(v) * ((Math.abs(v) - .12) / .88) ** 1.4;
+function lookAround(dt) {
+  const p = gamepad(), on = p?.mapping === 'standard' && state !== 'menu' && !overlay, back = on && p.buttons[11]?.pressed, f = 1 - Math.exp(-dt * 9);
+  look.yaw += ((back ? Math.PI : on ? -stick(p.axes[2] ?? 0) * 2.6 : 0) - look.yaw) * f; look.pitch += ((on && !back ? -stick(p.axes[3] ?? 0) : 0) - look.pitch) * f;
+}
 function input(dt) {
   if (overlay) { thr = 0; brk = .4; return { throttle: 0, brake: brk, steer: me.car.steer * .98, hold: true }; }
   const k = (...a) => a.some(c => keys[c]) ? 1 : 0, c = me.car, v = Math.abs(c.u); let st = k('KeyA', 'ArrowLeft') - k('KeyD', 'ArrowRight'), t = k('KeyW', 'ArrowUp'), b = k('KeyS', 'ArrowDown'), hand = k('Space'), analog = false;
-  const p = [...(navigator.getGamepads?.() ?? [])].find(g => g?.connected);
+  const p = gamepad();
   if (p) { const x = p.axes[0] ?? 0, B = i => p.buttons[i]?.value ?? 0; if (Math.abs(x) > .08) { st = -Math.sign(x) * ((Math.abs(x) - .08) / .92) ** 1.5; analog = true; } if (B(7) > .03) { t = B(7); thr = t; } if (B(6) > .03) { b = B(6); brk = b; } if (B(0) > .5) hand = 1; [[4, 'down'], [5, 'up'], [3, 'cam'], [1, 'reset'], [9, 'pause']].forEach(([i, a]) => { const d = B(i) > .5; if (d && !padPrev[i]) act(a); padPrev[i] = d; }); }
   const rate = analog ? 9 : st === 0 ? 5.5 : st * steerX < 0 ? 7 : 3.4 - Math.min(1.7, v * .035);
   steerX += clamp(st - steerX, -rate * dt, rate * dt); thr += clamp(t - thr, -9 * dt, 5 * dt); brk += clamp(b - brk, -10 * dt, 6 * dt);
@@ -117,7 +125,7 @@ function tick() {
     const inp = c.me && !c.finish && !window.__auto ? input(DT) : (c.ai ?? c.auto).control(DT, c, active);
     if (c.finish) { inp.throttle = Math.min(inp.throttle, .35); if (c.car.u > 45) inp.brake = .25; }
     c.brake = inp.brake; c.prev = [c.car.x, c.car.z, c.car.yaw, c.car.q.y];
-    if (hold) { c.car.rpm += ((1300 + inp.throttle * 4200) - c.car.rpm) * .06; c.car.thr = inp.throttle; continue; }
+    if (hold) { c.car.rpm += ((1300 + inp.throttle * 4200) - c.car.rpm) * .06; c.car.thr = inp.throttle; c.ai?.waitOnGrid(); continue; }
     c.car.step(DT, inp);
     const s = c.car.q.s, q = c.car.q = applyTrack(c.car, T, DT, wx); let d = q.s - s; if (d < -T.L / 2) d += T.L; else if (d > T.L / 2) d -= T.L; c.prog += d;
     if (c.car.off === 4) { if (c.me && c.valid && c.lap > 0 && !c.finish) say(mode === 'time' ? 'Strecke verlassen, Runde ungültig' : 'Neben der Strecke', 1.8); c.valid = false; }
@@ -152,11 +160,11 @@ function draw(c, f, dt) {
     if (w.surf === 2 && !wet && !sno && k.speed > 9 && Math.random() < dt * 20) fx.puff(wx, wy + .15, wz, k.vx * .35, k.vz * .35, .3, 1); });
 }
 function camera(dt) {
-  const [x, y, z, yaw] = me.pos, k = me.car, v = k.speed; shake += (Math.min(1, k.hit * .08) - shake) * .2; let fov = 58;
+  lookAround(dt); const [x, y, z, yaw] = me.pos, k = me.car, v = k.speed; shake += (Math.min(1, k.hit * .08) - shake) * .2; let fov = 58;
   if (state === 'menu') { menuT += dt; const a = yaw + 2.55 + Math.sin(menuT * .12) * .35, wide = innerWidth > 820; cam.position.set(x + Math.sin(a + Math.PI) * 6.2, y + 1.55, z + Math.cos(a + Math.PI) * 6.2); cam.lookAt(x, y + .75, z); if (wide) cam.setViewOffset(innerWidth, innerHeight, -215, 0, innerWidth, innerHeight); else cam.clearViewOffset(); fov = 46; }
   else { cam.clearViewOffset(); const sy = Math.sin(yaw), cy = Math.cos(yaw);
-    if (set.cam === 2) { cam.position.set(x + sy * .55, y + 1.2 + k.gradF * .55, z + cy * .55); const p = Math.atan(k.gradF) - k.pitch * .7; LK.set(cam.position.x + sy * 10, cam.position.y + p * 10 - .35, cam.position.z + cy * 10); cam.up.set(cy * Math.sin(-k.roll * .6), 1, -sy * Math.sin(-k.roll * .6)); cam.lookAt(LK); cam.up.set(0, 1, 0); fov = 66 + v * .3; }
-    else { const fast = Math.min(1, v / 75), far = (set.cam ? 8.2 : 5.9) - fast * .9, hi = (set.cam ? 2.9 : 1.95) + fast * .25, dir = v > 4 && k.u > 0 ? lerpA(yaw, Math.atan2(k.vx, k.vz), .45) : yaw; if (!camPos) camYaw = dir; camYaw = lerpA(camYaw, dir, 1 - Math.exp(-dt * 7)); const d = far + clamp(k.ax * .07, -.8, .7), g = Math.sin(camYaw) * k.q.tx + Math.cos(camYaw) * k.q.tz; const ty = y + hi - k.q.grade * g * d; camPos = camPos == null ? ty : camPos + (ty - camPos) * (1 - Math.exp(-dt * 14)); cam.position.set(x - Math.sin(camYaw) * d, camPos, z - Math.cos(camYaw) * d); cam.lookAt(LK.set(x + Math.sin(camYaw) * 6, y + 1.05 + k.q.grade * g * 6, z + Math.cos(camYaw) * 6)); fov = 58 + v * .42; }
+    if (set.cam === 2) { cam.position.set(x + sy * .55, y + 1.2 + k.gradF * .55, z + cy * .55); const p = Math.atan(k.gradF) - k.pitch * .7; const ly = yaw + look.yaw, cl = Math.cos(look.yaw); LK.set(cam.position.x + Math.sin(ly) * 10, cam.position.y + p * 10 * cl - .35 + look.pitch * 6, cam.position.z + Math.cos(ly) * 10); cam.up.set(cy * Math.sin(-k.roll * .6), 1, -sy * Math.sin(-k.roll * .6)); cam.lookAt(LK); cam.up.set(0, 1, 0); fov = 66 + v * .3; }
+    else { const fast = Math.min(1, v / 75), far = (set.cam ? 8.2 : 5.9) - fast * .9, hi = Math.max(.45, (set.cam ? 2.95 : 2.05) + fast * .25 - look.pitch * 1.6), dir = v > 4 && k.u > 0 ? lerpA(yaw, Math.atan2(k.vx, k.vz), .45) : yaw; if (!camPos) camYaw = dir; camYaw = lerpA(camYaw, dir, 1 - Math.exp(-dt * 7)); const d = far + clamp(k.ax * .07, -.8, .7), ly = camYaw + look.yaw, ah = 6 * Math.max(0, 1 - Math.abs(look.yaw) / 1.2), g = Math.sin(ly) * k.q.tx + Math.cos(ly) * k.q.tz; const ty = y + hi - k.q.grade * g * d; camPos = camPos == null ? ty : camPos + (ty - camPos) * (1 - Math.exp(-dt * 14)); cam.position.set(x - Math.sin(ly) * d, camPos, z - Math.cos(ly) * d); cam.lookAt(LK.set(x + Math.sin(ly) * ah, y + 1.05 + k.q.grade * g * ah + Math.max(0, look.pitch) * 1.5, z + Math.cos(ly) * ah)); fov = 58 + v * .42; }
     if (set.blur && v > 28) { const q = (v - 28) / 50 * .022, n = performance.now() * .001; cam.position.y += Math.sin(n * 71) * q * .6 + Math.sin(n * 113) * q * .5; cam.position.x += Math.sin(n * 89) * q * .6; }
     if (shake > .02) { cam.position.x += (Math.random() - .5) * shake * .3; cam.position.y += (Math.random() - .5) * shake * .3; } }
   if (state !== 'menu') fov = cam.fov + (Math.min(fov, 92) - cam.fov) * (1 - Math.exp(-dt * 6)); if (Math.abs(cam.fov - fov) > .02) { cam.fov = fov; cam.updateProjectionMatrix(); }
@@ -181,8 +189,8 @@ function hud(dt) {
 }
 function drawGhost() { const g = best?.g, t = clock - me.t0; ghost.visible = state !== 'menu' && mode === 'time' && !!g && me.lap > 0 && t / .1 < g.length - 1; if (!ghost.visible) return; const i = Math.floor(t / .1), f = t / .1 - i, a = g[i], b = g[i + 1]; ghost.position.set(a[0] + (b[0] - a[0]) * f, a[3] + (b[3] - a[3]) * f, a[1] + (b[1] - a[1]) * f); ghost.rotation.y = lerpA(a[2], b[2], f); }
 // ---------- Menü
-const form = $('menu'); for (const n of ['mode', 'diff', 'laps', 'color', 'weather', 'gfx']) { const e = [...form.elements].find(x => x.name === n && x.value === String(set[n])); if (e) e.checked = true; } for (const n of ['abs', 'tc', 'auto', 'steerAid', 'esp', 'blur']) $(n).checked = set[n]; $('vol').value = set.vol; $('nm').value = set.name; $('fill').checked = set.fill;
-function sync() { const d = new FormData(form); set.mode = d.get('mode'); set.diff = d.get('diff'); set.laps = d.get('laps'); set.weather = cleanWeather(d.get('weather')); set.gfx = d.get('gfx') ?? '2'; quality = +set.gfx; if (state === 'menu' && !race) applyWeather(set.weather); set.color = +d.get('color') || 0; for (const n of ['abs', 'tc', 'auto', 'steerAid', 'esp', 'blur']) set[n] = $(n).checked; set.vol = +$('vol').value; snd.vol = set.vol / 100; store.set('set', set); set.name = $('nm').value.trim(); set.fill = $('fill').checked; store.set('set', set); const on = set.mode === 'online'; $('raceopt').style.display = set.mode === 'race' || (on && net?.isHost) ? 'grid' : 'none'; $('timeopt').hidden = set.mode !== 'time'; $('wxopt').hidden = on && !net?.isHost; $('net').hidden = !on; $('start').hidden = on; $('timeopt').textContent = best ? `Deine Bestzeit: ${fmt(best.t)}${best.g ? '. Dein Geist fährt mit.' : ''}` : 'Fliegender Start. Deine beste Runde fährt danach als Geist mit.'; paintCar(me, ...COLORS[set.color]); }
+const form = $('menu'); for (const n of ['mode', 'diff', 'laps', 'color', 'weather', 'gfx']) { const e = [...form.elements].find(x => x.name === n && x.value === String(set[n])); if (e) e.checked = true; } for (const n of ['abs', 'tc', 'auto', 'steerAid', 'esp', 'blur', 'mir']) $(n).checked = set[n]; $('vol').value = set.vol; $('nm').value = set.name; $('fill').checked = set.fill;
+function sync() { const d = new FormData(form); set.mode = d.get('mode'); set.diff = d.get('diff'); set.laps = d.get('laps'); set.weather = cleanWeather(d.get('weather')); set.gfx = d.get('gfx') ?? '2'; quality = +set.gfx; if (state === 'menu' && !race) applyWeather(set.weather); set.color = +d.get('color') || 0; for (const n of ['abs', 'tc', 'auto', 'steerAid', 'esp', 'blur', 'mir']) set[n] = $(n).checked; set.vol = +$('vol').value; snd.vol = set.vol / 100; store.set('set', set); set.name = $('nm').value.trim(); set.fill = $('fill').checked; store.set('set', set); const on = set.mode === 'online'; $('raceopt').style.display = set.mode === 'race' || (on && net?.isHost) ? 'grid' : 'none'; $('timeopt').hidden = set.mode !== 'time'; $('wxopt').hidden = on && !net?.isHost; $('net').hidden = !on; $('start').hidden = on; $('timeopt').textContent = best ? `Deine Bestzeit: ${fmt(best.t)}${best.g ? '. Dein Geist fährt mit.' : ''}` : 'Fliegender Start. Deine beste Runde fährt danach als Geist mit.'; paintCar(me, ...COLORS[set.color]); }
 form.addEventListener('input', () => { const m = set.mode; sync(); if (m !== set.mode) { if (net) leaveNet(); setup(); } }); form.addEventListener('submit', e => { e.preventDefault(); if (set.mode !== 'online') begin(); else if (!net) cleanCode($('ncode').value) ? $('njoin').click() : $('nhost').click(); });
 const show = s => { state = s; $('menu').hidden = s !== 'menu'; $('hud').hidden = s === 'menu' || s === 'result'; $('pause').hidden = s !== 'pause' && s !== 'result'; };
 function begin() { sync(); setup(); world.lights.forEach(l => l.material.color.set(0x220505)); show('drive'); snd.start(); document.activeElement?.blur(); last = performance.now(); }
@@ -227,19 +235,22 @@ try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMe
 const gN = new THREE.Vector3(), gP = new THREE.Vector3(), dbs = new THREE.Vector2();
 // Zusatzbilder vor dem Hauptbild: Schatten einmal, Würfelkarte des Autos, Spiegelbild der Straße
 function reflections() {
-  const q = me.car.q, [x, y, z] = me.pos, own = me.view.root.visible; renderer.shadowMap.needsUpdate = true; world.showTufts(cam.position, quality > 0); U.uCubeOn.value = quality > 1 ? 1 : 0; U.uMirOn.value = wx.type === 'rain' && quality > 0 ? 1 : 0;
+  const q = me.car.q, [x, y, z] = me.pos, own = me.view.root.visible; world.showTufts(cam.position, quality > 0); U.uCubeOn.value = quality > 1 ? 1 : 0; U.uMirOn.value = wx.type === 'rain' && quality > 0 ? 1 : 0;
   if (quality > 1) { me.view.root.visible = false; cube.step(renderer, scene, x, y, z, cubeAll); cubeAll = false; me.view.root.visible = own; }
+  renderer.shadowMap.needsUpdate = true; // erst nach der Würfelkarte, sonst fehlt der eigene Schatten
   if (U.uMirOn.value) { const a = T.at(q.s + (state === 'menu' ? 0 : 9)); gP.set(a.x, a.y + .01, a.z); gN.set(-q.grade * q.tx, 1, -q.grade * q.tz).normalize(); renderer.getDrawingBufferSize(dbs).multiplyScalar(quality > 1 ? .6 : .35).floor(); mirror.render(renderer, scene, cam, gP, gN, dbs.x, dbs.y); }
 }
 let last = performance.now(), acc = 0, slow = 0, frames = 0;
 function render(dt, f = 1) { for (const c of active) draw(c, f, state === 'pause' ? 0 : dt); drawGhost(); camera(dt); fx.update(state === 'pause' ? 0 : dt); if (state === 'drive') hud(dt); if (state === 'result' && (resT -= dt) < 0) { resT = .5; tableRes(); }
   snd.update(me.car, active.slice(1).map(c => c.car), { x: cam.position.x, z: cam.position.z, rx: Math.cos(me.car.yaw), rz: -Math.sin(me.car.yaw) }, state === 'drive' || state === 'result', wx.type); U.uTime.value = performance.now() / 1000 % 1000; U.uLevel.value = waterLevel(wx.type, state === 'menu' ? 70 : clock); precip.update(state === 'pause' ? 0 : dt, cam, wx.type); reflections();
-  if (quality === 0 && !set.blur) renderer.render(scene, cam); else blur.render(scene, cam, set.blur && running() ? clamp((me.car.speed - 17) / 60, 0, 1) * .15 : 0, wx.type === 'rain' && set.cam === 2 && state !== 'menu' ? 1 : 0, U.uTime.value); }
+  const mirOn = set.mir && (state === 'drive' || state === 'pause'); $('mirror').hidden = !mirOn; if (mirOn) rear.update(scene, me, quality);
+  if (quality === 0 && !set.blur) renderer.render(scene, cam); else blur.render(scene, cam, set.blur && running() ? clamp((me.car.speed - 17) / 60, 0, 1) * .15 : 0, wx.type === 'rain' && set.cam === 2 && state !== 'menu' ? 1 : 0, U.uTime.value);
+  if (mirOn) rear.show($('mirror')); }
 function frame(now) {
   requestAnimationFrame(frame); if (window.__test) return; const raw = (now - last) / 1000, dt = clamp(raw, 0, .1); last = now;
   if (running()) advance(dt);
   render(dt, clamp(acc / DT, 0, 1));
   if (state === 'drive' && raw < .2) { slow += raw; if (++frames === 90) { const a = slow / 90; if (a > 1 / 42) { if (pr > 1) { pr = Math.max(1, pr * .8); size(); } else if (quality > 0) quality--; else if (pr > .7) { pr *= .85; size(); } } slow = frames = 0; } } // schwache GPUs: erst Auflösung, dann Spiegelungen senken
 }
-setup(); show('menu'); lobbyUi(); $('load').remove(); invite(); window.__game = { tick, render, cars, T, begin, put, wx, applyWeather, quality: q => { quality = q; }, get net() { return net; }, get active() { return active; }, get state() { return state; }, get clock() { return clock; }, set, renderer, keys };
+setup(); show('menu'); lobbyUi(); $('load').remove(); invite(); window.__game = { tick, render, cars, T, begin, put, wx, applyWeather, quality: q => { quality = q; }, get net() { return net; }, get active() { return active; }, get state() { return state; }, get clock() { return clock; }, set, renderer, keys, look, cam };
 requestAnimationFrame(frame);

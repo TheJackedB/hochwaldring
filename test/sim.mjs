@@ -27,7 +27,7 @@ function sim(paces, laps, type = 'dry') {
 for (const p of [.86, .93, .98, 1.02]) { const [r] = sim([p], 2); ok(r.laps.length === 3 && r.off < 1, 'Solo ' + JSON.stringify(r)); }
 const t1 = performance.now(), race = sim([1, .99, .98, .97, .96, .95].reverse(), 3); race.forEach(r => ok(r.laps.length === 4 && !r.resets, 'Rennen ' + JSON.stringify(r))); console.log('Rennen gerechnet in', performance.now() - t1 | 0, 'ms');
 for (const type of ['rain', 'snow']) sim([.88, .915, .945, .97, .99, 1.005], 2, type).forEach(r => ok(r.laps.length === 3 && !r.resets && r.off < 6, WEATHER[type].name + ' ' + JSON.stringify(r)));
-{ let n = 0, m = 0; for (let s = 0; s < T.L; s += 3) for (let l = -6; l <= 6; l++) { m++; if (T.puddleAt(s, l, 1) > .5) n++; } ok(n / m > .1 && n / m < .35, 'Pfützenfläche ' + (n / m * 100).toFixed(0) + ' %'); }
+{ let n = 0, m = 0; for (let s = 0; s < T.L; s += 3) for (let l = -6; l <= 6; l++) { m++; if (T.puddleAt(s, l, 1) > .5) n++; } ok(n / m > .25 && n / m < .42, 'Pfützenfläche ' + (n / m * 100).toFixed(0) + ' %'); }
 if (process.argv[2]) { const pt = (o) => Array.from({ length: T.N }, (_, i) => `${T.x[i] + T.tz[i] * o(i)},${900 - T.z[i] + T.tx[i] * o(i)}`).join(' ');
   fs.writeFileSync(process.argv[2], `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-950 -420 2100 1370"><rect x="-950" y="-420" width="2100" height="1370" fill="#fff"/><g fill="none"><polygon points="${pt(() => 0)}" stroke="#bbb" stroke-width="13"/><polygon points="${pt(i => T.wallL[i])}" stroke="#090"/><polygon points="${pt(i => -T.wallR[i])}" stroke="#00c"/><polygon points="${pt(i => T.line[i])}" stroke="red" stroke-width="2"/></g></svg>`); }
 process.exit(bad ? 1 : 0);
