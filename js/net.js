@@ -2,7 +2,8 @@
 // leitet Fahrzeugdaten weiter und rechnet die KI. PeerJS vermittelt nur den Verbindungsaufbau.
 import { cleanWeather } from './weather.js';
 import { cleanCar } from './cars.js';
-const PREFIX = 'hochwaldring-v4-', ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', MAX = 6, SILENT = 12000;
+import { TRACK, cleanTrack } from './tracks.js';
+const PREFIX = 'hochwaldring-v5-', ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', MAX = 6, SILENT = 12000;
 let lib; const load = () => lib ??= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/peerjs.min.js'; s.onload = () => ok(window.Peer); s.onerror = () => { lib = null; no(new Error('lib')); }; document.head.append(s); });
 const cleanName = n => String(n ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 14) || 'Gast', cleanCol = c => Math.min(5, Math.max(0, c | 0));
 const okState = a => Array.isArray(a) && a.length === 21 && a.every(Number.isFinite);
@@ -10,7 +11,7 @@ export const cleanCode = c => String(c).toUpperCase().replace(/[^A-Z0-9]/g, '').
 const TEXT = { 'peer-unavailable': 'Unter diesem Code ist kein Rennen offen.', 'browser-incompatible': 'Dein Browser unterstützt keine Direktverbindungen.', lib: 'Online-Modul konnte nicht geladen werden.' };
 
 export class Net {
-  // cb: roster(), start(msg), state(array), left(id), lobby(), end(text)
+  // cb: roster(), start(msg), state(array), track(id) bei anderer Strecke, left(id), lobby(), end(text)
   constructor(cb) { this.cb = cb; this.players = []; this.conns = new Map(); this.offset = 0; this.rtt = Infinity; this.racing = false; this.id = -1; this.next = 1; }
   now() { return performance.now() + this.offset; }
   async open(id) {
@@ -50,11 +51,11 @@ export class Net {
     if (!m || typeof m !== 'object' || this.dead) return; this.seen = performance.now();
     if (m.k === 'q') { const now = performance.now(), r = now - m.t; if (r <= this.rtt * 1.05 + .5 && Number.isFinite(m.h)) { this.rtt = Math.min(r, this.rtt); this.offset = m.h + r / 2 - now; } }
     else if (m.k === 's' && Array.isArray(m.a)) { for (const a of m.a) if (okState(a)) this.cb.state(a); }
-    else if (m.k === 'r' && Array.isArray(m.players)) { this.id = m.you | 0; this.racing = !!m.racing; this.players = m.players.slice(0, MAX).map(p => ({ id: p.id | 0, name: cleanName(p.name), color: cleanCol(p.color), car: cleanCar(p.car) })); this.cb.roster(); }
-    else if (m.k === 'start' && Array.isArray(m.grid) && Number.isFinite(m.t0)) { this.racing = true; this.cb.start({ t0: m.t0, weather: cleanWeather(m.weather), laps: Math.min(99, Math.max(1, m.laps | 0)), diff: Math.min(2, Math.max(0, m.diff | 0)), grid: m.grid.slice(0, MAX).map(g => ({ id: g.id | 0, ai: Math.min(5, Math.max(0, g.ai | 0)), name: cleanName(g.name), color: cleanCol(g.color), car: cleanCar(g.car) })) }); }
+    else if (m.k === 'r' && Array.isArray(m.players)) { if (cleanTrack(m.track) !== TRACK.id) return void this.cb.track(cleanTrack(m.track)); this.id = m.you | 0; this.racing = !!m.racing; this.players = m.players.slice(0, MAX).map(p => ({ id: p.id | 0, name: cleanName(p.name), color: cleanCol(p.color), car: cleanCar(p.car) })); this.cb.roster(); }
+    else if (m.k === 'start' && Array.isArray(m.grid) && Number.isFinite(m.t0)) { this.racing = true; this.cb.start({ t0: m.t0, weather: cleanWeather(m.weather), laps: Math.min(99, Math.max(1, m.laps | 0)), diff: Math.min(3, Math.max(0, m.diff | 0)), grid: m.grid.slice(0, MAX).map(g => ({ id: g.id | 0, ai: Math.min(5, Math.max(0, g.ai | 0)), name: cleanName(g.name), color: cleanCol(g.color), car: cleanCar(g.car) })) }); }
     else if (m.k === 'left') this.cb.left(m.id | 0); else if (m.k === 'lobby') { this.racing = false; this.cb.lobby(); } else if (m.k === 'full') this.fail('Das Rennen ist voll (6 Fahrer).');
   }
-  roster() { const players = this.players.map(({ id, name, color, car }) => ({ id, name, color, car })); for (const [c, p] of this.conns) if (c.open) c.send({ k: 'r', players, you: p.id, racing: this.racing }); this.cb.roster(); }
+  roster() { const players = this.players.map(({ id, name, color, car }) => ({ id, name, color, car })); for (const [c, p] of this.conns) if (c.open) c.send({ k: 'r', players, you: p.id, racing: this.racing, track: TRACK.id }); this.cb.roster(); }
   // Autowahl in der Lobby ändern
   setCar(car) { const p = this.players.find(p => p.id === this.id); if (!p || p.car === car) return; p.car = car; if (this.isHost) this.roster(); else if (this.up?.open) this.up.send({ k: 'car', car }); }
   all(m) { for (const c of this.conns.keys()) if (c.open) c.send(m); }

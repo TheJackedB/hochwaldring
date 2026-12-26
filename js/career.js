@@ -1,0 +1,72 @@
+// Karriere: Geld, Fahrerlevel, Freischaltungen, Upgrades, Aufgaben, Medaillen und Meisterschaft. Reine Rechenlogik ohne Anzeige, geprüft in test/career.mjs.
+import { TRACKS, trackById } from './tracks.js';
+// Preis und nötiges Fahrerlevel je Auto; f = Preisfaktor der Upgrades
+export const SHOP = { m2: { price: 0, level: 1, f: 1 }, burger: { price: 12000, level: 2, f: .8 }, m4: { price: 20000, level: 3, f: 1.15 }, c63: { price: 38000, level: 5, f: 1.35 }, gt3: { price: 60000, level: 7, f: 1.6 } };
+export const UPS = [
+  { id: 'motor', name: 'Motor', text: '+5 % Drehmoment je Stufe', cost: 1.2 }, { id: 'reifen', name: 'Reifen', text: '+2,2 % Haftung je Stufe', cost: 1.1 }, { id: 'bremsen', name: 'Bremsen', text: '+7 % Bremskraft je Stufe', cost: .7 },
+  { id: 'gewicht', name: 'Leichtbau', text: '−3 % Gewicht je Stufe', cost: 1 }, { id: 'aero', name: 'Aerodynamik', text: '+8 % Abtrieb je Stufe', cost: .9 }, { id: 'nitro', name: 'Lachgas', text: 'Schub auf Knopfdruck, je Stufe länger', cost: .8 },
+];
+const STAGE = [1500, 3500, 7500], round = v => Math.round(v / 50) * 50, int = (v, a, b) => Math.min(b, Math.max(a, Math.floor(+v) || 0));
+export const upPrice = (car, up, lv) => lv > 2 ? null : round(STAGE[lv] * SHOP[car].f * UPS.find(u => u.id === up).cost);
+// Fahrwerte eines Autos mit seinen Upgrades
+export function tune(spec, u) {
+  if (!u || !UPS.some(o => u[o.id])) return spec; const { motor = 0, reifen = 0, bremsen = 0, gewicht = 0, aero = 0 } = u, m = 1 - .03 * gewicht;
+  return { ...spec, torque: spec.torque.map(([r, t]) => [r, t * (1 + .05 * motor)]), mu: spec.mu * (1 + .022 * reifen), brake: spec.brake * (1 + .07 * bremsen), m: Math.round(spec.m * m), Iz: spec.Iz * m, cla: spec.cla * (1 + .08 * aero), cda: spec.cda * (1 + .008 * aero) };
+}
+export const FULL = { motor: 3, reifen: 3, bremsen: 3, gewicht: 3, aero: 3 };
+export const nitroTank = lv => [0, 3, 5, 7][lv ?? 0]; // Sekunden Schub, lädt langsam nach
+export const levelAt = xp => { let n = 1; while (xp >= need(n + 1)) n++; return n; }, need = n => 250 * n * (n - 1); // Erfahrung bis Level n
+const DIFF = [.75, 1, 1.4, 2], POS = [1, .65, .45, .3, .2, .12], WX = { dry: 1, rain: 1.15, snow: 1.25 };
+export const POINTS = [25, 18, 15, 12, 10, 8], CUP_PRIZE = [15000, 8000, 4000], CUP_LAPS = 2;
+// Aufgaben: n = Ziel, f(e) = Fortschritt durch ein Ergebnis e, best = nur der größte Einzelwert zählt
+export const TASKS = [
+  { id: 'win2', text: 'Gewinne 2 Rennen', n: 2, pay: 3000, f: e => +(e.pos === 1) }, { id: 'km40', text: 'Fahre 40 km in Rennen', n: 40, pay: 2500, unit: 'km', f: e => e.km ?? 0 },
+  { id: 'clean', text: 'Komm ohne Ausritt unter die ersten drei', n: 1, pay: 2500, f: e => +(e.clean && e.pos <= 3) }, { id: 'canyon', text: 'Gewinne im Rotfels Canyon', n: 1, pay: 3000, f: e => +(e.pos === 1 && e.track === 'canyon') },
+  { id: 'fast2', text: 'Fahre in 2 Rennen die schnellste Runde', n: 2, pay: 3000, f: e => +!!e.fastest }, { id: 'rain', text: 'Gewinne ein Rennen im Regen', n: 1, pay: 2500, f: e => +(e.pos === 1 && e.weather === 'rain') },
+  { id: 'v260', text: 'Erreiche 260 km/h', n: 260, pay: 2000, unit: 'km/h', best: 1, f: e => e.top ?? 0 }, { id: 'kueste', text: 'Gewinne auf der Costa Palma', n: 1, pay: 3000, f: e => +(e.pos === 1 && e.track === 'kueste') },
+  { id: 'time', text: 'Fahre im Zeitfahren eine neue Bestzeit', n: 1, pay: 2000, f: e => +!!e.record }, { id: 'nacht', text: 'Gewinne in der Neonstadt', n: 1, pay: 3000, f: e => +(e.pos === 1 && e.track === 'nacht') },
+  { id: 'hard', text: 'Gewinne gegen schwere Gegner', n: 1, pay: 5000, f: e => +(e.pos === 1 && e.diff >= 2) }, { id: 'long', text: 'Beende 2 Rennen über mindestens 3 Runden', n: 2, pay: 3000, f: e => +(e.pos > 0 && e.laps >= 3) },
+];
+const taskById = id => TASKS.find(t => t.id === id);
+
+export class Career {
+  constructor(data, save = () => { }) {
+    const d = data && typeof data === 'object' ? data : {}; this.save = save; this.money = int(d.money ?? 3000, 0, 1e9); this.xp = int(d.xp, 0, 1e9); this.streak = int(d.streak, 0, 999); this.wins = int(d.wins, 0, 1e6); this.races = int(d.races, 0, 1e6); this.cups = int(d.cups, 0, 1e6); this.next = int(d.next, 0, 1e6);
+    this.owned = ['m2', ...Object.keys(SHOP).filter(c => c !== 'm2' && Array.isArray(d.owned) && d.owned.includes(c))];
+    this.ups = Object.fromEntries(Object.keys(SHOP).map(c => [c, Object.fromEntries(UPS.map(u => [u.id, int(d.ups?.[c]?.[u.id], 0, 3)]))]));
+    this.medals = Object.fromEntries(TRACKS.map(t => [t.id, int(d.medals?.[t.id], 0, 3)]));
+    this.tasks = (Array.isArray(d.tasks) ? d.tasks : []).filter(t => t && taskById(t.id)).slice(0, 3).map(t => ({ id: t.id, v: Math.max(0, +t.v || 0) })); this.fill();
+    const c = d.cup; this.cup = c && Array.isArray(c.points) && c.points.length === 6 ? { round: int(c.round, 0, 3), diff: int(c.diff, 0, 3), points: c.points.map(p => int(p, 0, 999)), wx: TRACKS.map((t, i) => t.weather.includes(c.wx?.[i]) ? c.wx[i] : 'dry') } : null;
+  }
+  data() { const { money, xp, streak, wins, races, cups, next, owned, ups, medals, tasks, cup } = this; return { money, xp, streak, wins, races, cups, next, owned, ups, medals, tasks, cup }; }
+  commit() { this.save(this.data()); }
+  get level() { return levelAt(this.xp); }
+  // Anteil bis zum nächsten Level
+  get progress() { const n = this.level; return (this.xp - need(n)) / (need(n + 1) - need(n)); }
+  has(car) { return this.owned.includes(car); }
+  // Warum ein Auto nicht kaufbar ist: 'owned', 'level', 'money' oder null
+  block(car) { const s = SHOP[car]; return !s || this.has(car) ? 'owned' : this.level < s.level ? 'level' : this.money < s.price ? 'money' : null; }
+  buy(car) { if (this.block(car)) return false; this.money -= SHOP[car].price; this.owned.push(car); this.commit(); return true; }
+  upgrade(car, up) { if (!this.has(car) || !UPS.some(u => u.id === up)) return false; const p = upPrice(car, up, this.ups[car][up]); if (p == null || p > this.money) return false; this.money -= p; this.ups[car][up]++; this.commit(); return true; }
+  fill() { while (this.tasks.length < 3) { const t = TASKS[this.next++ % TASKS.length]; if (!this.tasks.some(o => o.id === t.id)) this.tasks.push({ id: t.id, v: 0 }); } }
+  taskPay(t) { return round(t.pay * (1 + .1 * (this.level - 1))); }
+  list() { return this.tasks.map(t => { const d = taskById(t.id); return { ...d, v: Math.min(t.v, d.n), pay: this.taskPay(d) }; }); }
+  run(e, out) { for (const t of this.tasks) { const d = taskById(t.id), g = d.f(e) || 0; t.v = d.best ? Math.max(t.v, g) : t.v + g; if (t.v >= d.n) { out.push([`Aufgabe: ${d.text}`, this.taskPay(d)]); t.done = 1; } } this.tasks = this.tasks.filter(t => !t.done); this.fill(); }
+  // Ergebnis eines Rennens: e = { pos, km, laps, diff, weather, track, clean, fastest, top }. Liefert die Abrechnung
+  finish(e) {
+    const before = this.level, out = [], base = 260 * e.km * DIFF[e.diff] * WX[e.weather]; this.races++;
+    out.push([e.pos === 1 ? 'Siegprämie' : `Platz ${e.pos}`, round(base * POS[e.pos - 1])]); if (e.fastest) out.push(['Schnellste Runde', round(base * .12)]); if (e.clean) out.push(['Ohne Ausritt', round(base * .1)]);
+    if (e.pos === 1) { this.wins++; this.streak++; if (this.streak > 1) out.push([`Serie: ${this.streak} Siege`, round(base * Math.min(.25, .05 * (this.streak - 1)))]); } else this.streak = 0;
+    this.run(e, out); const xp = Math.round(30 * e.km * DIFF[e.diff] * (.4 + .6 * POS[e.pos - 1])); return this.book(out, xp, before);
+  }
+  book(out, xp, before) { this.xp += xp; const sum = out.reduce((a, l) => a + l[1], 0); this.money += sum; const level = this.level, r = { lines: out, sum, xp, level: level > before ? level : 0, unlocked: Object.keys(SHOP).filter(c => SHOP[c].level > before && SHOP[c].level <= level && !this.has(c)) }; this.commit(); return r; }
+  // Zeitfahren: medal 0..3 (Bronze, Silber, Gold); jede Medaille zahlt je Strecke einmal
+  record(track, medal) { const before = this.level, out = [], old = this.medals[track] ?? 0; for (let m = old + 1; m <= medal; m++) out.push([`${['', 'Bronze', 'Silber', 'Gold'][m]} auf ${trackById(track).name}`, [0, 1500, 3000, 6000][m]]); this.medals[track] = Math.max(old, medal); this.run({ record: 1 }, out); return this.book(out, 40, before); }
+  // Meisterschaft über alle Strecken
+  startCup(diff, rnd = Math.random) { this.cup = { round: 0, diff: int(diff, 0, 3), points: [0, 0, 0, 0, 0, 0], wx: TRACKS.map(t => rnd() < .6 ? 'dry' : t.weather[Math.floor(rnd() * t.weather.length)]) }; this.commit(); }
+  // order: Fahrernummern (0 = Spieler) in Zielreihenfolge
+  cupRace(order) {
+    const c = this.cup; order.forEach((n, i) => c.points[n] += POINTS[i] ?? 0); const table = c.points.map((p, i) => [i, p]).sort((a, b) => b[1] - a[1] || a[0] - b[0]); if (++c.round < TRACKS.length) { this.commit(); return { table, done: false }; }
+    const pos = table.findIndex(t => t[0] === 0) + 1, prize = round((CUP_PRIZE[pos - 1] ?? 1000) * DIFF[c.diff]); this.money += prize; if (pos === 1) this.cups++; this.cup = null; this.commit(); return { table, done: true, pos, prize };
+  }
+}

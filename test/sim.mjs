@@ -5,7 +5,7 @@ import { WEATHER, waterLevel } from '../js/weather.js';
 import { Driver } from '../js/ai.js';
 import { carById } from '../js/cars.js';
 import fs from 'node:fs';
-const t0 = performance.now(), T = buildTrack(); let bad = 0;
+const t0 = performance.now(), T = buildTrack('hochwald'); let bad = 0;
 const ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) bad++; };
 console.log('Aufbau', (performance.now() - t0 | 0) + 'ms  L', T.L | 0, 'minR', 1 / Math.max(...T.k.map(Math.abs)) | 0, 'v', Math.min(...T.speed) * 3.6 | 0, Math.max(...T.speed) * 3.6 | 0);
 let near = 1e9; for (let i = 0; i < T.N; i += 4) for (let j = i + 60; j < T.N - (i < 60 ? 60 - i : 0); j += 4) near = Math.min(near, Math.hypot(T.x[i] - T.x[j], T.z[i] - T.z[j]));
