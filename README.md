@@ -24,7 +24,10 @@ Test: `node test/online.cjs` (Anleitung im Dateikopf).
 | `js/track.js` | Streckenverlauf (`PTS`), Höhen, Ideallinie, Tempoprofil |
 | `js/ai.js` | Gegner |
 | `js/net.js` | Online-Verbindung, Lobby, Weiterleitung |
-| `js/world.js`, `js/carmodel.js` | Landschaft und Automodell |
+| `js/world.js` | Landschaft, Strecke, Bauten, Licht je Wetter |
+| `js/plants.js` | Bäume und Gras, nah als Modell, fern als Bild |
+| `js/carshape.js` | Form des BMW M2 |
+| `js/m2.js`, `js/carmodel.js` | Detailmodell für nahe Autos, einfaches Modell für ferne Autos und Spiegelungen |
 | `js/weather.js` | Wetter, Grip (`WEATHER`), Pfützenkarte |
 | `js/gfx.js` | Texturen, Nässe- und Schnee-Shader, Spiegelungen, Niederschlag |
 | `js/audio.js` | Motor, Reifen, Regen, Schneewind; alles berechnet, keine Tondateien |

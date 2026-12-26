@@ -24,7 +24,7 @@ try { renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, pow
 catch (e) { $('load').textContent = 'Dein Browser stellt kein WebGL bereit. Bitte Hardwarebeschleunigung aktivieren.'; throw e; }
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .82; renderer.shadowMap.enabled = true;
 const T = buildTrack(), scene = new THREE.Scene(), world = buildWorld(scene, renderer, T), fx = new Effects(scene), mirror = new Mirror(), cube = new CarCube(), precip = new Precip(scene), blur = new SpeedBlur(renderer), rear = new RearView(renderer), cam = new THREE.PerspectiveCamera(60, 1, .15, 4500), snd = new Sound(5);
-cam.layers.enable(1); renderer.shadowMap.autoUpdate = false; const wx = { type: 'dry', level: 0 };
+cam.layers.enable(1); cam.layers.enable(3); cam.layers.enable(4); renderer.shadowMap.autoUpdate = false; const wx = { type: 'dry', level: 0 };
 let pr = Math.min(devicePixelRatio, 2);
 const size = () => { renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }; addEventListener('resize', size); size();
 
@@ -48,10 +48,10 @@ function put(c, s, lat, v = 0) { const p = T.at(s, lat); c.car.place(p.x, p.z, p
 const bestKey = () => 'best2' + (wx.type === 'dry' ? '' : '-' + wx.type); let wxDone = '';
 // Wetter setzen: Grip, Tempoprofil der KI, Licht, eigene Bestzeit je Wetter
 function applyWeather(type) {
-  wx.type = cleanWeather(type); if (wxDone !== wx.type) { wxDone = wx.type; speedProfile(T, WEATHER[wx.type].plan); world.setWeather(wx.type); cubeAll = true; best = store.get(bestKey(), null); const wet = wx.type !== 'dry'; for (const c of cars) c.view.lampM.emissiveIntensity = wet ? 5 : 1.6; }
+  wx.type = cleanWeather(type); if (wxDone !== wx.type) { wxDone = wx.type; speedProfile(T, WEATHER[wx.type].plan); world.setWeather(wx.type); cubeAll = true; best = store.get(bestKey(), null); const wet = wx.type !== 'dry'; for (const c of cars) for (const m of c.view.lampM) m.emissiveIntensity = wet ? 5 : 1.6; }
   for (const c of cars) c.car.grip = WEATHER[wx.type].grip;
 }
-let cubeAll = true;
+let cubeAll = true, plantAll = true;
 function setup() {
   applyWeather(race ? race.weather : set.weather);
   if (race) return setupOnline();
@@ -63,7 +63,7 @@ function setup() {
     Object.assign(c, { prog: s, lap: 0, t0: 0, last: null, best: null, valid: true, finish: null, ai: c.me ? null : new Driver(c.car, T, PACE[+set.diff][i - 1], i) });
   });
   for (const k of ['abs', 'tc', 'auto', 'steerAid', 'esp']) me.car[k] = set[k];
-  me.auto = new Driver(me.car, T, .93, 9); camPos = null; count = mode === 'race' ? 5.6 + Math.random() * .8 : 0;
+  me.auto = new Driver(me.car, T, .93, 9); camPos = null; plantAll = true; count = mode === 'race' ? 5.6 + Math.random() * .8 : 0;
 }
 // Online: Startaufstellung vom Gastgeber; Platz 0 ist lokal immer das eigene Auto
 function setupOnline() {
@@ -157,7 +157,7 @@ function draw(c, f, dt) {
   r.position.set(x, y, z); r.rotation.set(-Math.atan(k.gradF), yaw, Math.atan(k.gradL), 'YXZ');
   const b = k.w.some(w => w.surf) && k.speed > 5 ? (Math.random() - .5) * .012 : 0; c.view.shell.rotation.set(k.pitch, 0, k.roll); c.view.shell.position.y = b;
   k.w.forEach((w, i) => { const v = c.view.wheels[i]; v.st.rotation.y = i < 2 ? k.steer : 0; v.sp.rotation.x = w.rot; });
-  c.view.tail.emissiveIntensity = c.brake > .05 ? 6 : wx.type === 'dry' ? .5 : 2;
+  for (const m of c.view.tailM) m.emissiveIntensity = c.brake > .05 ? 6 : wx.type === 'dry' ? .5 : 2;
   if (!dt) return; const sy = Math.sin(yaw), cy = Math.cos(yaw), wet = wx.type === 'rain', sno = wx.type === 'snow';
   if (wet && k.speed > 12) for (let i = 2; i < 4; i++) { const w = k.w[i], n = dt * Math.min(1, k.speed / 45) * 34; if (Math.random() < n) fx.puff(x - sy * 2.1 + cy * w.y, y + .35, z - cy * 2.1 - sy * w.y, k.vx * .45, k.vz * .45, .1 + k.speed * .0016, 0, .8); }
   if (wet && k.speed > 5) k.w.forEach(w => { const p = c.remote ? T.puddleAt(k.q.s, k.q.lat + w.y, wx.level) : w.water; if (p > .4 && Math.random() < dt * 40) for (const s of [-1, 1]) fx.puff(x + sy * w.x + cy * w.y, y + .15, z + cy * w.x - sy * w.y, k.vx * .5 + cy * s * 4, k.vz * .5 - sy * s * 4, .34, 0, .5); });
@@ -241,8 +241,10 @@ const running = () => state === 'drive' || state === 'result';
 try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'], { type: 'text/javascript' }))); w.onmessage = () => { if (!document.hidden || !race || !running() || window.__test) return; const now = performance.now(), dt = clamp((now - last) / 1000, 0, .1); last = now; advance(dt); }; } catch { }
 const gN = new THREE.Vector3(), gP = new THREE.Vector3(), dbs = new THREE.Vector2();
 // Zusatzbilder vor dem Hauptbild: Schatten einmal, Würfelkarte des Autos, Spiegelbild der Straße
+// Detailmodelle nur für die nächsten Autos im Hauptbild; Spiegelungen, Rückspiegel und Würfelkarte nehmen das einfache Modell
+function lod(eye) { const n = [1, 3, 4][quality], r = [9, 26, 45][quality], l = eye ? active.map(c => [c, c.view.root.position.distanceTo(eye)]).filter(e => e[1] < r).sort((a, b) => a[1] - b[1]).slice(0, n).map(e => e[0]) : []; for (const c of cars) c.view.setNear(l.includes(c)); }
 function reflections() {
-  const q = me.car.q, [x, y, z] = me.pos, own = me.view.root.visible; world.showTufts(cam.position, quality > 0); U.uCubeOn.value = quality > 1 ? 1 : 0; U.uMirOn.value = wx.type === 'rain' && quality > 0 ? 1 : 0;
+  const q = me.car.q, [x, y, z] = me.pos, own = me.view.root.visible; lod(null); world.plants(cam.position, q.s, quality, plantAll); plantAll = false; world.nearTrees(false); U.uCubeOn.value = quality > 1 ? 1 : 0; U.uMirOn.value = wx.type === 'rain' && quality > 0 ? 1 : 0;
   if (quality > 1) { me.view.root.visible = false; cube.step(renderer, scene, x, y, z, cubeAll); cubeAll = false; me.view.root.visible = own; }
   renderer.shadowMap.needsUpdate = true; // erst nach der Würfelkarte, sonst fehlt der eigene Schatten
   if (U.uMirOn.value) { const a = T.at(q.s + (state === 'menu' ? 0 : 9)); gP.set(a.x, a.y + .01, a.z); gN.set(-q.grade * q.tx, 1, -q.grade * q.tz).normalize(); renderer.getDrawingBufferSize(dbs).multiplyScalar(quality > 1 ? .6 : .35).floor(); mirror.render(renderer, scene, cam, gP, gN, dbs.x, dbs.y); }
@@ -250,7 +252,7 @@ function reflections() {
 let last = performance.now(), acc = 0, slow = 0, frames = 0;
 function render(dt, f = 1) { for (const c of active) draw(c, f, state === 'pause' ? 0 : dt); drawGhost(); camera(dt); fx.update(state === 'pause' ? 0 : dt); if (state === 'drive') hud(dt); if (state === 'result' && (resT -= dt) < 0) { resT = .5; tableRes(); }
   snd.update(me.car, active.slice(1).map(c => c.car), { x: cam.position.x, z: cam.position.z, rx: Math.cos(me.car.yaw), rz: -Math.sin(me.car.yaw) }, state === 'drive' || state === 'result', wx.type, wx.level, set.cam === 2); U.uTime.value = performance.now() / 1000 % 1000; U.uLevel.value = waterLevel(wx.type, state === 'menu' ? 70 : clock); precip.update(state === 'pause' ? 0 : dt, cam, wx.type); reflections();
-  const mirOn = set.mir && (state === 'drive' || state === 'pause'); $('mirror').hidden = !mirOn; if (mirOn) rear.update(scene, me, quality);
+  const mirOn = set.mir && (state === 'drive' || state === 'pause'); $('mirror').hidden = !mirOn; if (mirOn) rear.update(scene, me, quality); lod(cam.position); world.nearTrees(true);
   if (quality === 0 && !set.blur) renderer.render(scene, cam); else blur.render(scene, cam, set.blur && running() ? clamp((me.car.speed - 17) / 60, 0, 1) * .15 : 0, wx.type === 'rain' && set.cam === 2 && state !== 'menu' ? 1 : 0, U.uTime.value);
   if (mirOn) rear.show($('mirror')); }
 function frame(now) {
@@ -259,5 +261,5 @@ function frame(now) {
   render(dt, clamp(acc / DT, 0, 1));
   if (state === 'drive' && raw < .2) { slow += raw; if (++frames === 90) { const a = slow / 90; if (a > 1 / 42) { if (pr > 1) { pr = Math.max(1, pr * .8); size(); } else if (quality > 0) quality--; else if (pr > .7) { pr *= .85; size(); } } slow = frames = 0; } } // schwache GPUs: erst Auflösung, dann Spiegelungen senken
 }
-setup(); show('menu'); lobbyUi(); $('load').remove(); invite(); window.__game = { tick, render, cars, T, begin, put, wx, applyWeather, quality: q => { quality = q; }, get net() { return net; }, get active() { return active; }, get state() { return state; }, get clock() { return clock; }, set, renderer, keys, look, cam };
+setup(); show('menu'); lobbyUi(); $('load').remove(); invite(); window.__game = { tick, render, cars, T, begin, put, wx, applyWeather, quality: q => { quality = q; }, get net() { return net; }, get active() { return active; }, get state() { return state; }, get clock() { return clock; }, set, renderer, keys, look, cam, lod: (c, s) => { lod(c.position); world.nearTrees(true); if (s != null) { world.plants(c.position, s, quality, true); } } };
 requestAnimationFrame(frame);
