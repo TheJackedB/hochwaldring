@@ -4,7 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node test/sim.mjs && node test/stability.mjs",
+    "version-stamp": "node tools/version.mjs",
+    "test": "node tools/version.mjs --check && node test/sim.mjs && node test/stability.mjs",
     "start": "node serve.mjs"
   },
   "keywords": [],
