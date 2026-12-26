@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "version-stamp": "node tools/version.mjs",
-    "test": "node tools/version.mjs --check && node test/sim.mjs && node test/stability.mjs",
+    "test": "node tools/version.mjs --check && node test/sim.mjs && node tools/carstats.mjs --check && node test/stability.mjs",
     "start": "node serve.mjs"
   },
   "keywords": [],

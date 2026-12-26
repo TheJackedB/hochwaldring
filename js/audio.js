@@ -1,5 +1,6 @@
 // Synthetischer Klang: Motor, Reifen je Untergrund, Fahrtwind, Regen, Schneewind, Gegner, Aufprall.
 // Alles entsteht aus Rauschen und Schwingungen, es werden keine Tondateien geladen.
+import { ENGINES, LAYERS, engineLoop } from './engine.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a, b) => a + Math.random() * (b - a);
 // Nahtlose Schleife aus Rauschen und vielen kurzen Körnern (Tropfen, Schneeknirschen). Körner laufen über das Ende hinaus an den Anfang.
 function loop(c, sec, { hiss = 0, lo = 400, hi = 7000, rate, f, ms, amp, noisy = 0 }) {
@@ -22,9 +23,10 @@ export class Sound {
     // Autogeräusche laufen über einen Höhenregler: Schnee schluckt Höhen
     this.air = c.createBiquadFilter(); this.air.type = 'highshelf'; this.air.frequency.value = 1800; this.air.connect(this.out);
     const osc = (type, to) => { const o = c.createOscillator(), g = c.createGain(); o.type = type; g.gain.value = 0; o.connect(g).connect(to); o.start(); return { o, g }; };
-    const sh = c.createWaveShaper(), cv = new Float32Array(512); for (let i = 0; i < 512; i++) cv[i] = Math.tanh((i / 256 - 1) * 2.6); sh.curve = cv;
-    this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.Q.value = 1.1; this.eng = c.createGain(); sh.connect(this.lp).connect(this.eng).connect(this.air);
-    this.parts = [['sawtooth', 1, .42], ['square', .5, .22], ['sawtooth', 1.503, .12], ['triangle', .25, .3]].map(([t, m, g]) => ({ ...osc(t, sh), m, v: g }));
+    // Motor: vier Schleifen (zwei Drehzahllagen, je Last und Schub), Verzerrer, Bass und Tiefpass. bank() tauscht sie beim Autowechsel
+    const curve = k => { const w = c.createWaveShaper(), v = new Float32Array(1024); for (let i = 0; i < 1024; i++) v[i] = Math.tanh((i / 512 - 1) * k) / Math.tanh(k); w.curve = v; return w; };
+    this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.Q.value = .8; this.low = c.createBiquadFilter(); this.low.type = 'lowshelf'; this.low.frequency.value = 190; this.low.gain.value = 9; this.eng = c.createGain(); this.dist = c.createGain(); this.dist.connect(curve(2.2)).connect(this.low).connect(this.lp).connect(this.eng).connect(this.air);
+    this.sub = osc('sine', this.eng); this.sub2 = osc('triangle', this.eng); this.whine = osc('sine', this.air); this.loops = {}; this.bus = curve(3); this.bus.connect(this.air); // Knalle laufen über einen eigenen Verzerrer
     const buf = this.noise = c.createBuffer(1, c.sampleRate * 4, c.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const play = (b, f, q, type, to) => { const s = c.createBufferSource(), l = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner(); s.buffer = b; s.loop = true; l.type = type; l.frequency.value = f; l.Q.value = q; g.gain.value = 0; s.connect(l).connect(g).connect(p).connect(to); s.start(0, Math.random() * b.duration); return { s, b: l, g, p }; };
     const nz = (f, q, type = 'bandpass', to = this.air) => play(buf, f, q, type, to);
@@ -36,8 +38,18 @@ export class Sound {
     // Schnee: pfeifender Wind in zwei Lagen, knirschende Reifen
     this.howl = [nz(420, 5, 'bandpass', this.out), nz(760, 9, 'bandpass', this.out)]; this.gust = nz(260, .5, 'bandpass', this.out);
     this.crunch = play(loop(c, 4, { hiss: .06, lo: 300, hi: 2500, rate: 420, f: [350, 2600], ms: [1.5, 7], amp: 1.3, noisy: .8 }), 4200, .5, 'lowpass', this.out);
-    this.riv = Array.from({ length: this.n }, () => { const p = c.createStereoPanner(), f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1500; f.connect(p).connect(this.air); return { ...osc('sawtooth', f), p, wet: nz(2400, .5, 'bandpass', p) }; });
-    this.was = { gear: 1, thr: 0, hit: 0, wet: [0, 0], next: [0, 0], crack: 0 };
+    this.riv = Array.from({ length: this.n }, () => { const p = c.createStereoPanner(), f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1500; f.connect(p).connect(this.air); return { f, p, wet: nz(2400, .5, 'bandpass', p) }; });
+    this.was = { gear: 1, thr: 0, hit: 0, wet: [0, 0], next: [0, 0], pop: 0 };
+  }
+  // Schleifen eines Motors, je Auto nur einmal berechnet
+  bank(id) { return this.loops[id] ??= LAYERS.map(r => [1, 0].map(load => engineLoop(this.c, ENGINES[id], r, load))); }
+  voice(b, to) { const s = this.c.createBufferSource(), g = this.c.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(to); s.start(0, Math.random() * b.duration); return { s, g }; }
+  // Motorstimmen dem gewählten Auto anpassen
+  engine(id) { if (this.id === id) return; this.id = id; for (const v of this.vo ?? []) v.s.stop(); this.vo = this.bank(id).flatMap((l, i) => l.map((b, j) => ({ ...this.voice(b, this.dist), i, load: !j }))); }
+  // Knall aus dem Auspuff: tiefer Schlag, harter Riss, kurzes Grollen
+  pop(size = 1, { gain = 1, pan = 0 } = {}) {
+    const c = this.c; if (!c || gain < .02) return; const t = c.currentTime; if (gain === 1 && t < this.was.pop) size *= .6; this.was.pop = t + .05; const o = c.createOscillator(), g = c.createGain(), p = c.createStereoPanner(); p.pan.value = pan; o.frequency.setValueAtTime(rnd(150, 200), t); o.frequency.exponentialRampToValueAtTime(42, t + .13); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1.1 * size * gain, t + .002); g.gain.exponentialRampToValueAtTime(.001, t + .2); o.connect(g).connect(p).connect(this.bus); o.start(t); o.stop(t + .22);
+    const q = { pan, to: this.bus, attack: .001 }; this.burst(rnd(1900, 3200), 700, .05, 2.6 * size * gain, { ...q, q: .6 }); this.burst(rnd(420, 700), 140, .16, 2.2 * size * gain, { ...q, q: .8 }); this.burst(320, 90, .34, .8 * size * gain, { ...q, at: .02 });
   }
   // Einzelgeräusch: Rauschstoß, dessen Filter von f0 nach f1 fällt
   burst(f0, f1, dur, gain, { pan = 0, q = .7, at = 0, attack = .004, to = this.air } = {}) {
@@ -48,12 +60,16 @@ export class Sound {
   // level: Wasserstand 0..1 aus weather.js, inside: Cockpitkamera
   update(car, rivals, cam, on, weather, level = 0, inside = false) {
     const c = this.c; if (!c) return; const t = c.currentTime, set = (p, v, k = .03) => p.setTargetAtTime(v, t, k), was = this.was; set(this.out.gain, on ? this.vol : 0, .08); if (!on) return;
-    const rain = weather === 'rain', snow = weather === 'snow', v = car.speed, f = car.rpm / 60 * 3, load = car.shiftT > 0 ? .1 : car.thr;
-    set(this.air.gain, snow ? -9 : rain ? -1.5 : 0, .2);
-    for (const p of this.parts) { set(p.o.frequency, f * p.m, .012); set(p.g.gain, p.v); } set(this.lp.frequency, 380 + car.rpm * .22 + load * 2600); set(this.eng.gain, .15 + load * .17);
-    set(this.breath.b.frequency, 300 + car.rpm * .16); set(this.breath.g.gain, load * car.rpm / 8000 * .12);
-    if (car.gear > was.gear && was.gear > 0 && car.rpm > 5000) this.burst(900, 180, .13, .55);
-    if (was.thr > .7 && car.thr < .15 && car.rpm > 5200 && t > was.crack) { was.crack = t + 1.2; for (let i = 0, at = .06; i < 4; i++, at += rnd(.05, .14)) this.burst(rnd(500, 1100), 200, .06, rnd(.15, .4), { at }); }
+    const rain = weather === 'rain', snow = weather === 'snow', v = car.speed, load = car.shiftT > 0 ? .1 : car.thr;
+    set(this.air.gain, snow ? -9 : rain ? -5 : 0, .2);
+    const id = car.spec?.id ?? 'm2', E = ENGINES[id], hi = clamp((car.rpm - 3200) / 1900, 0, 1), mix = [Math.cos(hi * Math.PI / 2), Math.sin(hi * Math.PI / 2)], r = car.rpm / 8000, ld = clamp(load * 1.15, 0, 1); this.engine(id);
+    for (const s of this.vo) { set(s.s.playbackRate, car.rpm / LAYERS[s.i], .012); set(s.g.gain, mix[s.i] * (s.load ? .25 + .75 * ld : .8 * (1 - ld)), .025); }
+    set(this.dist.gain, .8 + ld * 1.5); set(this.lp.frequency, (inside ? 700 : 1300) + car.rpm * .35 + ld * (inside ? 2600 : 7000)); set(this.eng.gain, .07 + .15 * clamp((car.rpm - 1300) / 2500, 0, 1) + ld * .3 + r * .08);
+    const fire = car.rpm / 60 * E.bank.length / 2; set(this.sub.o.frequency, fire / (E.bank.length > 6 ? 4 : 3), .012); set(this.sub.g.gain, E.sub * (.24 + ld * .9)); set(this.sub2.o.frequency, fire / 2, .012); set(this.sub2.g.gain, E.sub * (.12 + ld * .42));
+    // Ansauggeräusch, Turbopfeifen mit Trägheit, Abblasen beim Gaswegnehmen
+    this.boost = (this.boost ?? 0) + (load * clamp(r * 1.5, 0, 1) - (this.boost ?? 0)) * .05; set(this.whine.o.frequency, 2200 + this.boost * 6200, .05); set(this.whine.g.gain, E.turbo * this.boost ** 2 * .05);
+    if (E.turbo && was.thr > .7 && car.thr < .3 && this.boost > .45) { this.burst(5200, 1500, .32, .5 * E.turbo + .15, { q: 1.2, attack: .02 }); this.boost *= .3; }
+    set(this.breath.b.frequency, 420 + car.rpm * .2); set(this.breath.g.gain, ld * r * .3 + (E.sizzle ? .06 : 0));
     was.gear = car.gear; was.thr = car.thr;
     let sl = 0, gr = 0; const side = [0, 0]; car.w.forEach((w, i) => { if (w.surf < 2) sl = Math.max(sl, Math.min(1, (w.slip - .95) * .9) * Math.min(1, w.Fz / 2500)); else gr++; side[i % 2] = Math.max(side[i % 2], w.water || 0); }); sl = v > 3 ? Math.max(0, sl) : 0; gr /= 4;
     // Quietschen braucht trockenen Asphalt: nass nur leise, auf Schnee gar nicht
@@ -62,15 +78,15 @@ export class Sound {
     set(this.bump.g.gain, car.hit > 1 ? Math.min(1.6, car.hit * .16) : 0, .02); if (car.hit > 2 && car.hit > was.hit * 1.3) this.burst(1600, 250, .22, Math.min(1, car.hit * .09)); was.hit = car.hit;
     // Regen wird mit dem Wasserstand stärker
     const wet = rain ? level : 0, road = 1 - gr, vr = Math.min(1, v / 55);
-    set(this.rain.g.gain, rain ? (inside ? .3 : .42) + .34 * wet : 0, .4); set(this.rain.b.frequency, inside ? 2600 : 9000, .1); set(this.roof.g.gain, rain ? (inside ? .8 : .28) * (.55 + .45 * wet) : 0, .4);
-    set(this.hiss.b.frequency, 2400 + v * 30); set(this.hiss.g.gain, wet * road * (vr * .34 + sl * .12), .06); set(this.spray.g.gain, wet * road * vr * vr * .3, .06);
+    set(this.rain.g.gain, rain ? (inside ? .5 : .72) + .55 * wet : 0, .4); set(this.rain.b.frequency, inside ? 2600 : 9000, .1); set(this.roof.g.gain, rain ? (inside ? .8 : .28) * (.55 + .45 * wet) : 0, .4);
+    set(this.hiss.b.frequency, 2400 + v * 30); set(this.hiss.g.gain, wet * road * (vr * 1.05 + sl * .12), .06); set(this.spray.g.gain, wet * road * vr * vr * .3, .06);
     let wa = 0; for (const w of car.w) wa += w.water || 0; set(this.splash.g.gain, Math.min(.45, wa * .2 * Math.min(1, v / 25)));
     for (let i = 0; i < 2; i++) { if (side[i] > .4 && was.wet[i] <= .4 && v > 5 && t > was.next[i]) { was.next[i] = t + .22; this.burst(2600, 480, .2 + vr * .25, .25 + vr * .75, { pan: i ? .6 : -.6, attack: .012, to: this.out }); } was.wet[i] = side[i]; }
     // Schnee: Böen schwellen langsam an und ab, Reifen knirschen schneller mit dem Tempo
     const g = snow ? .5 + .28 * Math.sin(t * .53) + .22 * Math.sin(t * 1.27 + 1) : 0, sn = inside ? .6 : 1;
     this.howl.forEach((h, i) => { set(h.b.frequency, (i ? 700 : 380) + g * (i ? 330 : 190), .3); set(h.g.gain, g * g * (i ? 2 : 2.8) * sn, .3); set(h.p.pan, Math.sin(t * .21 + i * 2) * .6, .3); }); set(this.gust.g.gain, snow ? (.22 + g * .5) * sn : 0, .3);
     set(this.crunch.s.playbackRate, .7 + Math.min(1, v / 60) * .7, .08); set(this.crunch.g.gain, snow ? Math.min(1, v / 9) * (.8 + sl * .6 + gr * .5) : 0, .06);
-    this.riv.forEach((r, i) => { const o = rivals[i]; if (!o) { set(r.g.gain, 0); return set(r.wet.g.gain, 0); } const dx = o.x - cam.x, dz = o.z - cam.z, d = Math.hypot(dx, dz) + 1, cl = ((o.vx - car.vx) * dx + (o.vz - car.vz) * dz) / d; set(r.o.frequency, o.rpm / 60 * 3 * 340 / (340 + clamp(cl, -90, 90))); set(r.g.gain, Math.min(.16, 1.6 / d) * (d < 160 ? 1 : 0)); set(r.wet.g.gain, d < 60 ? wet * Math.min(.2, 1.8 / d) * Math.min(1, Math.hypot(o.vx, o.vz) / 45) : 0, .06); set(r.p.pan, clamp(-(dx * cam.rx + dz * cam.rz) / d, -1, 1)); });
+    this.riv.forEach((r, i) => { const o = rivals[i]; if (!o) { if (r.v) set(r.v.g.gain, 0); return set(r.wet.g.gain, 0); } const rid = o.spec?.id ?? 'm2'; if (r.id !== rid) { r.v?.s.stop(); r.id = rid; r.v = this.voice(this.bank(rid)[1][0], r.f); } const dx = o.x - cam.x, dz = o.z - cam.z, d = Math.hypot(dx, dz) + 1, cl = ((o.vx - car.vx) * dx + (o.vz - car.vz) * dz) / d; set(r.v.s.playbackRate, o.rpm / LAYERS[1] * 340 / (340 + clamp(cl, -90, 90))); set(r.f.frequency, 900 + 42000 / (d + 8)); set(r.v.g.gain, Math.min(.42, 3.6 / d) * (.55 + .45 * (o.thr ?? 1)) * (d < 200 ? 1 : 0)); set(r.wet.g.gain, d < 60 ? wet * Math.min(.2, 1.8 / d) * Math.min(1, Math.hypot(o.vx, o.vz) / 45) : 0, .06); set(r.p.pan, clamp(-(dx * cam.rx + dz * cam.rz) / d, -1, 1)); });
   }
   beep(f, d = .18) { const c = this.c; if (!c) return; const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(.35 * this.vol, c.currentTime); g.gain.exponentialRampToValueAtTime(.001, c.currentTime + d); o.connect(g).connect(this.end); o.start(); o.stop(c.currentTime + d); }
 }

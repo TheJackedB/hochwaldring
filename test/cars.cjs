@@ -1,0 +1,14 @@
+// Autoauswahl, Wertetabelle, Flammen und Knalle: node test/cars.cjs (Server muss laufen)
+const { chromium } = require('playwright'); let bad = 0; const ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) bad++; };
+(async () => {
+  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 900, height: 700 } });
+  p.on('pageerror', e => ok(false, e.message)); p.on('console', m => /THREE.*(error|undefined)|ERROR/i.test(m.text()) && ok(false, m.text().slice(0, 300)));
+  await p.addInitScript(() => { window.__test = true; window.__auto = true; }); await p.goto('http://localhost:5173/'); await p.waitForFunction(() => window.__game, null, { timeout: 60000 }); await p.evaluate(() => __game.ready); await p.evaluate(() => { __game.F = __game.renderer.render; __game.renderer.render = () => { }; });
+  for (const id of ['m2', 'm4', 'c63', 'gt3', 'burger']) {
+    await p.click(`label:has(#k-${id})`); const r = await p.evaluate(() => { const g = __game, m = g.cars[0]; m.view.setNear(true); const near = m.view.shell.children.length; m.view.setNear(false); return { model: m.view.id, spec: m.car.spec.id, near, wheel: m.view.wheels[0].st.position.z === m.car.spec.a, rows: document.querySelectorAll('#carstats tr').length, name: document.getElementById('carname').textContent, wide: document.getElementById('menu').scrollWidth <= document.getElementById('menu').clientWidth }; });
+    ok(r.model === id && r.spec === id && r.wheel && r.near > 20, `${id}: Modell, Fahrwerte und Radstand passen (${r.name}, ${r.near} Teile)`); ok(r.rows === 12 && r.wide, `${id}: Tabelle mit ${r.rows} Zeilen passt ins Menü`);
+  }
+  await p.reload(); await p.waitForFunction(() => window.__game, null, { timeout: 60000 }); ok(await p.evaluate(() => __game.cars[0].view.id) === 'burger', 'Auswahl bleibt nach dem Neuladen');
+  const f = await p.evaluate(async () => { const g = __game; g.renderer.render = () => { }; g.begin(); const n = {}; let lit = 0; const o = g.flames.onPop; g.flames.onPop = (c, s) => { n[c.view.id] = (n[c.view.id] ?? 0) + 1; o(c, s); }; for (let i = 0; i < 120 * 45; i++) { g.tick(); if (i % 2) { for (const c of g.active) c.pos = [c.car.x, c.car.q.y, c.car.z, c.car.yaw]; g.flames.update(1 / 60, g.active, false); if (g.flames.g.instanceCount) lit++; } } const max = g.cars.every(c => Number.isFinite(c.car.x)); g.renderer.render = g.F ?? g.renderer.render; return { n, lit, max, ids: g.cars.map(c => c.view.id) }; });
+  ok(Object.keys(f.n).length === 5, `alle fünf Autos knallen: ${JSON.stringify(f.n)}`); ok(f.lit > 60 && f.max, `Flammen in ${f.lit} von 2700 Bildern sichtbar`); ok(new Set(f.ids.slice(1)).size === 5, 'Gegner fahren alle fünf Autos');
+  await b.close(); process.exit(bad ? 1 : 0); })().catch(e => { console.log('FAIL', e.message); process.exit(1); });

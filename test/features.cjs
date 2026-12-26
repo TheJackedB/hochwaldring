@@ -19,6 +19,8 @@ const { chromium } = require('playwright'), out = process.argv[2] || '.'; let ba
   const pad = f => p.evaluate(f => { __game.set.cam = 0; __pad.buttons[11].pressed = f.back; __pad.axes[2] = f.x; __pad.axes[3] = f.y; for (let i = 0; i < 4; i++) __game.render(.5); }, f);
   await pad({ back: true, x: 0, y: 0 }); ok(Math.abs(await dir()) > 3, 'Stick gedrückt schaut nach hinten'); await shot('hinten');
   await pad({ back: false, x: 0, y: -1 }); ok(await p.evaluate(() => __game.look.pitch > .9), 'Stick hoch schaut nach oben');
+  await pad({ back: false, x: 0, y: 1 }); ok(Math.abs(await dir()) > 3, 'Stick nach unten schaut nach hinten'); await p.evaluate(() => { __pad.axes[3] = 0; });
+  await p.evaluate(() => { __pad.mapping = ''; __pad.id = 'Wireless Controller (Vendor: 054c)'; __pad.axes = [0, 0, 1, -1, -1, 0]; for (let i = 0; i < 4; i++) __game.render(.5); }); ok(await p.evaluate(() => Math.abs(__game.look.yaw + Math.PI / 2) < .1), 'Controller ohne Standardbelegung: Stick rechts schaut nach rechts'); await p.evaluate(() => { __pad.mapping = 'standard'; __pad.axes = [0, 0, 0, 0]; });
   // Auto links hinten muss links im Spiegel stehen
   await pad({ back: false, x: 0, y: 0 }); await p.evaluate(() => { const g = __game, q = g.cars[0].car.q; g.put(g.cars[0], q.s, 0, 0); g.put(g.cars[1], q.s - 12, 3, 0); }); await run(0, 3); ok(await p.isVisible('#mirror'), 'Rückspiegel sichtbar'); await shot('spiegel');
   await b.close(); process.exit(bad ? 1 : 0); })();
