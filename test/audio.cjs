@@ -3,7 +3,7 @@ const { chromium } = require('playwright'), fs = require('node:fs'), out = proce
 (async () => {
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), r = {};
   const one = async type => { const p = await b.newPage({ viewport: { width: 640, height: 360 } }); p.on('pageerror', e => ok(false, e.message + e.stack));
-  await p.addInitScript(() => { window.__test = true; window.__auto = true; }); await p.goto('http://localhost:5173/'); await p.waitForFunction(() => window.__game, null, { timeout: 60000 });
+  await p.addInitScript(() => { window.__test = true; window.__auto = true; localStorage.setItem('hochwald.set', JSON.stringify({ gfx: '0', gfxV: 1 })); }); await p.goto('http://localhost:5173/'); await p.waitForFunction(() => window.__game, null, { timeout: 60000 });
   // Fahrt aufzeichnen: 60 Bilder je Sekunde, ohne Zeichnen
   await p.evaluate(() => { __game.renderer.render = () => {};
     window.record = (type, sec) => { const g = __game; document.querySelector('#w-' + type).click(); g.begin(); const fr = []; for (let i = 0; i < sec * 60; i++) { g.tick(); g.tick(); const m = g.cars[0].car, s = k => ({ x: k.x, z: k.z, vx: k.vx, vz: k.vz, rpm: k.rpm }); fr.push({ car: { ...s(m), speed: m.speed, yaw: m.yaw, thr: m.thr, shiftT: m.shiftT, gear: m.gear, hit: m.hit, w: m.w.map(w => ({ surf: w.surf, slip: w.slip, Fz: w.Fz, water: w.water || 0 })) }, riv: g.active.slice(1).map(c => s(c.car)), level: g.wx.level }); } return fr; };

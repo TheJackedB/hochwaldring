@@ -175,7 +175,7 @@ export function mount(view, geo, wheel, cal, M) {
 }
 // Detailmodell für ein Auto aufbauen
 export function makeHi(view, d, plateM) {
-  const K = kit(d), L = livery(view), M = { ...K.mats, ...L, paint: skin(glossy(view.paint.color), 'paint' + d.id, { base: '.05', strength: '.9', cut: K.c.cut, gap: K.c.gap, sdf: K.c.sdf }) }, list = mount(view, K.geo, K.wheel, K.cal, M);
+  const K = kit(d), L = livery(view), M = { ...K.mats, ...L, paint: skin(glossy(view.paint.color), 'paint' + d.id, { base: '.05', strength: '.9', cut: K.c.cut, gap: K.c.gap, sdf: K.c.sdf, wear: view.wear }) }, list = mount(view, K.geo, K.wheel, K.cal, M);
   const pl = new THREE.Mesh(new THREE.PlaneGeometry(.52, .11), plateM); pl.position.set(0, d.plateY, -d.Z1 + .008); pl.rotation.y = Math.PI; view.shell.add(pl); list.push(pl);
   return { list, tailE: L.tailE };
 }

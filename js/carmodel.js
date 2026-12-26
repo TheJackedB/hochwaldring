@@ -6,6 +6,7 @@ import { shape, tab, surf, paper, poly, emblem, joinGeo } from './carshape.js';
 import { BODIES } from './bodies.js';
 import { carById } from './cars.js';
 import { makeHi } from './detail.js';
+import { skin } from './parts.js';
 import { farBurger, hiBurger, burgerPts, BURGER_PLATE } from './burger.js';
 const FX = .9, both = (g, f) => { for (const m of [1, -1]) { g.save(); g.translate(FX, 0); g.scale(m, 1); f(m); g.restore(); } };
 const box = (w, h, d, x, y, z) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return g; };
@@ -49,21 +50,23 @@ function farCar(d) {
   return { geo, rim: rimFar(d.rim), rimM: M(d.rimCol, .22, .95), pts, plate: [d.plateY, -Z1 - .012], mats: { dark, chrome, glass: glassM, lamp: M(0xffffff, .22, .1, { ...decal, map: T.front, emissiveMap: T.frontE, emissive: 0xfff3d8, emissiveIntensity: 1.6 }), side: M(0xffffff, .5, .1, { map: T.side, side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }) }, tail: () => M(0xffffff, .3, 0, { ...decal, map: T.rear, emissiveMap: T.rearE, emissive: 0xff1a10, emissiveIntensity: .5 }) };
 }
 const kinds = {}, kind = id => kinds[id] ??= BODIES[id] ? farCar(BODIES[id]) : { ...farBurger(), pts: burgerPts, plate: BURGER_PLATE };
-const shadowM = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+const shadowM = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
 export function makeCar(color, accent, num, id = 'm2') {
   const root = new THREE.Group(), shell = new THREE.Group(); root.add(shell);
-  const paint = reflective(new THREE.MeshPhysicalMaterial({ color, roughness: .36, metalness: .35, clearcoat: 1, clearcoatRoughness: .05, side: THREE.DoubleSide }), '.06', '.9'), acc = M(accent, .4, .1, { side: THREE.DoubleSide });
+  const nt = document.createElement('canvas'); nt.width = 512; nt.height = 256; { const g = nt.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 512, 256); g.fillStyle = '#fff'; g.font = 'italic 900 236px Saira, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(num, 246, 136, 470); }
+  const nTex = new THREE.CanvasTexture(nt); nTex.anisotropy = 8; const wear = { uNum: { value: nTex }, uDim: { value: new THREE.Vector4() }, uEx: { value: new THREE.Vector4() } };
+  const paint = skin(new THREE.MeshPhysicalMaterial({ color, roughness: .36, metalness: .35, clearcoat: 1, clearcoatRoughness: .05, side: THREE.DoubleSide }), 'farpaint', { base: '.06', strength: '.9', wear }), acc = M(accent, .4, .1, { side: THREE.DoubleSide });
   const plate = M(0xffffff, .5, 0), wheels = [0, 1, 2, 3].map(i => { const st = new THREE.Group(), sp = new THREE.Group(); st.position.set(i % 2 ? -.82 : .82, SPEC.R, 1); st.add(sp); root.add(st); return { st, sp }; });
-  let hi = null, near = false, far = [], id0 = null;
+  let hi = null, near = false, far = [], casts = [], id0 = null;
   const show = () => { for (const o of far) o.visible = !near; for (const o of hi ?? []) o.visible = near; };
-  const view = { root, shell, wheels, paint, acc, tailM: [], lampM: [], pts: null,
+  const view = { wear, root, shell, wheels, paint, acc, tailM: [], lampM: [], pts: null,
     // Bauart wechseln: Hülle und Räder neu bestücken, Gruppen und Lack bleiben
     model(id) {
-      if (id === id0) return; id0 = view.id = id; for (const o of [...far, ...(hi ?? [])]) o.removeFromParent(); shell.clear(); far = []; hi = null; near = false;
-      const K = kind(id), sp = carById(id).spec, tail = K.tail(), mats = { ...K.mats, paint, acc, tail }, group = new THREE.Group(); view.pts = K.pts; shell.add(group); far.push(group);
+      if (id === id0) return; id0 = view.id = id; for (const o of [...far, ...casts, ...(hi ?? [])]) o.removeFromParent(); shell.clear(); far = []; casts = []; hi = null; near = false;
+      const K = kind(id), sp = carById(id).spec, tail = K.tail(), mats = { ...K.mats, paint, acc, tail }, group = new THREE.Group(); view.pts = K.pts; { const b = BODIES[id], e = b?.exhaust ?? [[9, 0]], [p, q] = [e[0], e[1] ?? e[0]]; wear.uDim.value.set(sp.a, sp.b, b?.Z1 ?? 2.4, b ? 1 : 0); wear.uEx.value.set(p[0], p[1], q[0], q[1]); } shell.add(group); far.push(group);
       for (const k in K.geo) { const o = new THREE.Mesh(K.geo[k], mats[k]); o.receiveShadow = true; group.add(o); const s = new THREE.Mesh(K.geo[k], shadowM); if (['paint', 'glass', 'bun', 'patty'].includes(k)) { s.castShadow = true; shell.add(s); } } // Schatten kommt immer vom einfachen Modell
       plate.map?.dispose(); plate.map = plateTex(BODIES[id]?.tag.split(' ')[0] ?? 'BUN', num); plate.needsUpdate = true; const pl = new THREE.Mesh(new THREE.PlaneGeometry(.52, .11), plate); pl.position.set(0, ...K.plate); pl.rotation.y = Math.PI; group.add(pl);
-      wheels.forEach((w, i) => { w.st.position.z = i < 2 ? sp.a : -sp.b; const lo = new THREE.Group(), t = new THREE.Mesh(tyreG, tyreM); t.castShadow = true; lo.add(t, new THREE.Mesh(rimG, K.discM ?? discM), new THREE.Mesh(K.rim, K.rimM)); w.sp.add(lo); far.push(lo); });
+      wheels.forEach((w, i) => { w.st.position.z = i < 2 ? sp.a : -sp.b; const lo = new THREE.Group(), t = new THREE.Mesh(tyreG, tyreM); lo.add(t, new THREE.Mesh(rimG, K.discM ?? discM), new THREE.Mesh(K.rim, K.rimM)); w.sp.add(lo); const s = new THREE.Mesh(tyreG, shadowM); s.castShadow = true; w.sp.add(s); far.push(lo); casts.push(s); });
       view.tailM.length = view.lampM.length = 0; view.tailM.push(tail); if (K.mats.lamp) view.lampM.push(K.mats.lamp);
     },
     // Detailstufe: wird vor jedem Durchgang (Hauptbild, Spiegel, Würfelkarte) gesetzt
