@@ -5,6 +5,7 @@
 - `npm start` startet einen lokalen Server auf http://localhost:5173
 - `npm test` prüft Fahrphysik, Fahrstabilität, Strecke und KI ohne Browser
 - `node test/keyboard.cjs` und `node test/browser.cjs <ordner>` testen im Browser (Playwright, Server muss laufen)
+- `node test/features.cjs <ordner>` prüft Startplätze, Umsehen und Rückspiegel im Browser
 
 ## Online-Rennen
 
@@ -22,5 +23,6 @@ Test: `node test/online.cjs` (Anleitung im Dateikopf).
 | `js/world.js`, `js/carmodel.js` | Landschaft und Automodell |
 | `js/weather.js` | Wetter, Grip (`WEATHER`), Pfützenkarte |
 | `js/gfx.js` | Texturen, Nässe- und Schnee-Shader, Spiegelungen, Niederschlag |
+| `js/rearview.js` | Rückspiegel |
 | `js/speedfx.js` | Radiale Bewegungsunschärfe |
 | `js/main.js` | Eingabe, Rennablauf, Kamera, HUD; Gegnertempo in `PACE` |

@@ -1,11 +1,14 @@
 // KI-Fahrer: nutzt dieselbe Physik wie der Spieler, folgt der Ideallinie und weicht aus.
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export class Driver {
-  constructor(car, track, pace, seed = 0) { Object.assign(this, { car, track, pace, seed, off: 0, stuck: 0, t: seed * 7 }); }
+  constructor(car, track, pace, seed = 0) { Object.assign(this, { car, track, pace, seed, off: 0, stuck: 0, lane: 0, laneT: 0, t: seed * 7 }); }
+  // Wartet an der Startampel: gilt nicht als festgefahren und hält nach dem Start zunächst seine Spur
+  waitOnGrid() { this.stuck = 0; this.off = 0; this.st = 0; this.lane = this.car.q.lat; this.laneT = 5; }
   // others: [{car, prog}] mit Gesamtstrecke
   control(dt, me, others) {
     const { car, track: T } = this, q = car.q, v = Math.max(car.u, 1); this.t += dt;
     const look = 5 + v * 0.36, li = Math.floor((q.s + look) / T.ds) % T.N;
+    this.laneT = Math.max(0, this.laneT - dt); const keep = clamp(this.laneT / 3, 0, 1), base = T.line[li] + (this.lane - T.line[li]) * keep;
     let want = 0, cap = Infinity;
     for (const o of others) {
       if (o === me) continue;
@@ -15,7 +18,7 @@ export class Driver {
         const d = mine - olat, need = 2.7 - Math.abs(d);
         if (need > 0) want += (Math.sign(d) || 1) * need * 1.6;
       } else if (gap > 0 && close > -1 && gap < 9 + close * 1.6) {
-        const target = T.line[li] + this.off, d = target - olat;
+        const target = base + this.off, d = target - olat;
         if (Math.abs(d) < 2.6) {
           const side = Math.abs(d) > 0.5 ? Math.sign(d) : (olat > 0 ? -1 : 1), room = side > 0 ? T.half - 1 - olat : T.half - 1 + olat;
           want += room > 2.4 ? side * (2.9 - Math.abs(d)) : -side * (2.9 + Math.abs(d));
@@ -24,7 +27,7 @@ export class Driver {
       }
     }
     this.off += clamp(clamp(want + (want ? this.off : 0), -7, 7) - this.off, -5 * dt, 5 * dt);
-    const lim = T.half - 1.25, lat = clamp(T.line[li] + this.off + 0.25 * Math.sin(this.t * 0.4), -lim, lim);
+    const lim = T.half - 1.25, lat = clamp(base + this.off + 0.25 * Math.sin(this.t * 0.4), -lim, lim);
     const p = T.at(q.s + look, lat), dx = p.x - car.x, dz = p.z - car.z;
     const e = Math.atan2(dx, dz) - car.yaw, err = Math.atan2(Math.sin(e), Math.cos(e)), dist = Math.hypot(dx, dz);
     const curv = 2 * Math.sin(err) / dist;
