@@ -1,13 +1,14 @@
 // Licht wie an einem echten Ort: eine warme Sonne, Schatten bekommen nur Himmelslicht (rund ein Sechstel).
 // Drei Schattenkarten: eigenes Auto, 150 m um das Auto, rund 2 km. Bergschatten stehen einmal berechnet in uTer.
 import * as THREE from '../vendor/three.module.js';
-import { U } from './gfx.js';
+import { U, GLOW, TER } from './gfx.js';
+import { TRACK, NIGHT } from './tracks.js';
 import { Air, SKYUV } from './air.js';
 export const SUN = new THREE.Vector3(), EXPOSURE = 1.5, RATIO = 6; // die eine Belichtungszahl; Sonne zu Himmelslicht
-export const setAngles = (az, el) => SUN.set(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)); setAngles(225 * Math.PI / 180, 14 * Math.PI / 180); // aus 16 Probebildern gewählt (8 Richtungen, 14 und 22 Grad)
-const POWER = 9; // Sonne außerhalb der Luft
+export const setAngles = (az, el) => SUN.set(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)); setAngles(TRACK.sun[0] * Math.PI / 180, TRACK.sun[1] * Math.PI / 180); // Hochwaldring: aus 16 Probebildern gewählt (8 Richtungen, 14 und 22 Grad)
+const POWER = NIGHT ? .3 : 9, TINT = NIGHT ? [.55, .8, 1.35] : [1, 1, 1]; // Sonne außerhalb der Luft; nachts ist der Mond das Hauptlicht
 // Alle beleuchteten Materialien: Karte und Wolkenwerte gemeinsam, ohne je Material eigene Kopien
-{ const own = o => { o.clone = () => o; return o; }; own(U.uTer.value); own(U.uSky.value); for (const k of ['standard', 'physical', 'lambert', 'phong']) { THREE.ShaderLib[k].uniforms.uTer = { value: U.uTer.value }; THREE.ShaderLib[k].uniforms.uSky = { value: U.uSky.value }; }
+{ const own = o => { o.clone = () => o; return o; }; own(U.uTer.value); own(U.uSky.value); if (NIGHT) { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); own(U.uGlow.value = t); } for (const k of ['standard', 'physical', 'lambert', 'phong']) { THREE.ShaderLib[k].uniforms.uTer = { value: U.uTer.value }; THREE.ShaderLib[k].uniforms.uSky = { value: U.uSky.value }; if (NIGHT) THREE.ShaderLib[k].uniforms.uGlow = { value: U.uGlow.value }; }
   const c = THREE.ShaderChunk, s = c.lights_fragment_begin, a = s.indexOf('#if ( NUM_DIR_LIGHTS > 0 )'), b = s.indexOf('#if ( NUM_RECT_AREA_LIGHTS > 0 )'), sh = i => `getShadow( directionalShadowMap[ ${i} ], directionalLightShadows[ ${i} ].shadowMapSize, directionalLightShadows[ ${i} ].shadowIntensity, directionalLightShadows[ ${i} ].shadowBias, directionalLightShadows[ ${i} ].shadowRadius, vDirectionalShadowCoord[ ${i} ] )`;
   if (a < 0 || b < 0) throw Error('three.js: Lichtblock nicht gefunden');
   c.lights_fragment_begin = s.slice(0, a) + `#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
@@ -21,10 +22,11 @@ const POWER = 9; // Sonne außerhalb der Luft
       #endif
       lit *= m * ${sh(1)}; }
     #endif
-    directLight.color *= lit; RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }
+    directLight.color *= lit; RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+    ${NIGHT ? `{ vec3 keep = directLight.color, gl = texture2D( uGlow, ( gWP.xz - TC ) / ${GLOW.size}. + .5 ).rgb; gl *= gl * 13. * ( 1. - smoothstep( 5., 17., gWP.y - texture2D( uTer, ( gWP.xz - TC ) / TS + .5 ).b ) ); if ( gl.r + gl.g + gl.b > .01 ) { directLight.color = gl; directLight.direction = normalize( ( viewMatrix * vec4( .12, 1., .08, 0. ) ).xyz ); RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); reflectedLight.indirectDiffuse += gl * .1 * material.diffuseColor; } directLight.color = keep; }` : ''} }
 #endif
 ` + s.slice(b);
-  c.lights_pars_begin = `uniform sampler2D uTer; uniform vec4 uSky;\n` + c.lights_pars_begin;
+  c.lights_pars_begin = `uniform sampler2D uTer; uniform vec4 uSky;${NIGHT ? 'uniform sampler2D uGlow;' : ''}\n` + c.lights_pars_begin;
   // Dunst für Spiegelbilder und Rückspiegel, die keinen eigenen Tiefendurchgang haben: gleiche Dichten, ohne Bergschatten
   c.fog_fragment = '#ifdef USE_FOG\n gl_FragColor.rgb = mix( fogColor, gl_FragColor.rgb, exp( - vFogDepth * ( vec3( 5.8, 13.5, 33.1 ) * 4e-6 * fogNear + vec3( fogFar + 1.7e-5 * fogNear ) ) ) );\n#endif'; }
 
@@ -34,7 +36,8 @@ const dome = air => new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite:
   fragmentShader: `varying vec3 d;uniform sampler2D lut;uniform vec3 sun,sunC,skyL,over;uniform float gain,ov,env,tm;${SKYUV}float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
   float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n(p);p=p*2.07+3.1;a*=.5;}return s;}
   void main(){vec3 v=normalize(d);vec3 q=v;float sa=atan(sun.x,sun.z),ca=cos(sa),si=sin(sa);q.xz=vec2(v.x*ca-v.z*si,v.x*si+v.z*ca);vec3 c=textureLod(lut,skyUv(q),0.).rgb*gain;float s=max(dot(v,sun),0.);
-  if(env<.5)c+=sunC*smoothstep(.99988,.99995,s)*(1.-ov)*24.;
+  if(env<.5)c+=sunC*smoothstep(${NIGHT ? '.99972,.9998' : '.99988,.99995'},s)*(1.-ov)*${NIGHT ? '9.*(.75+.5*n(v.xy*170.))' : '24.'};
+  ${NIGHT ? 'if(env<.5&&v.y>0.){vec3 g=floor(v*190.),f=fract(v*190.)-.5;float r=fract(sin(dot(g,vec3(12.9,78.2,37.7)))*43758.5);c+=step(.992,r)*exp(-dot(f,f)*26.)*(.2+1.1*fract(r*977.))*smoothstep(0.,.25,v.y)*(1.-ov);}c+=vec3(.05,.03,.022)*exp(-max(v.y,0.)*7.);' : ''}
   if(v.y>.012&&ov<1.){vec2 p=v.xz/(v.y+.1)*1.3;p+=tm*vec2(.004,.002);vec2 w=p+(vec2(fb(p*1.9),fb(p*1.9+8.))-.5)*.35;float m=fb(w+4.),k=smoothstep(.52,.76,m)*smoothstep(.012,.16,v.y),l=0.;for(int i=1;i<3;i++)l+=max(fb(w+4.+normalize(sun.xz)*.1*float(i))-.45,0.);l=exp(-l*6.);
    float ci=smoothstep(.45,.9,fb(vec2(p.x*.7+p.y*.4,p.y*2.6)+20.))*smoothstep(.05,.3,v.y);vec3 hi=sunC*(.11+.5*pow(s,10.));c+=ci*hi*.55;c=mix(c,skyL*.85+hi*(.12+l*1.25)+sunC*pow(s,40.)*(1.-k)*.6,k*.9);}
   if(ov>0.){vec2 p=v.xz/(max(v.y,0.)+.22)*1.3;float w=fb(p*1.4)*.6+fb(p*3.7+7.)*.4;vec3 o=over*mix(1.12,.85,smoothstep(0.,.6,max(v.y,0.)))*(.7+.62*w);if(env>.5&&v.y<0.)o=over*.12;c=mix(c,o,ov);}
@@ -44,6 +47,7 @@ const dome = air => new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite:
   }` });
 // Wetter: Anteil Sonne, Wolkendecke (Leuchtdichte), zusätzlicher grauer Dunst je Meter
 const LOOK = { dry: { sun: 1, ov: 0, over: [0, 0, 0], grey: 0, cloud: .5 }, rain: { sun: .07, ov: 1, over: [.4, .45, .52], grey: 1 / 750, cloud: 0 }, snow: { sun: .12, ov: 1, over: [.4, .44, .5], grey: 1 / 800, cloud: 0 } };
+if (NIGHT) { LOOK.dry.cloud = 0; for (const k of ['rain', 'snow']) LOOK[k].over = [.034, .032, .042]; }
 const ZERO = new THREE.Vector3(), lum = c => c[0] * .2126 + c[1] * .7152 + c[2] * .0722;
 export class Light {
   constructor(scene, renderer, height) {
@@ -56,7 +60,7 @@ export class Light {
     this.probe = new THREE.WebGLRenderTarget(1, 1); this.pc = new THREE.PerspectiveCamera(1, 1, .01, .02); this.pc.position.set(0, 5000, 0); this.pc.lookAt(0, 6000, 1); this.pc.updateMatrixWorld(); this.at = null; this.m = new THREE.Matrix4(); this.p = new THREE.Vector3(); this.setSun();
   }
   // Nach Änderung von SUN: Bergschatten, Himmel, Farben neu
-  setSun() { this.shade(); this.air.setSun(SUN); U.uSunV.value.copy(SUN); this.envs = {}; this.envK = 0; this.at = null; this.setWeather(this.type); }
+  setSun() { this.shade(); this.air.setSun(SUN); this.air.T = this.air.T.map((v, i) => v * TINT[i]); U.uSunV.value.copy(SUN); this.envs = {}; this.envK = 0; this.at = null; this.setWeather(this.type); }
   // Von jedem Punkt der Höhenkarte zur Sonne laufen: Bis zu welcher Höhe liegt dort Schatten?
   shade() {
     const { h, n, size } = this.height, d = U.uTer.value.image.data, half = THREE.DataUtils.toHalfFloat, st = size / n, k = Math.hypot(SUN.x, SUN.z), dx = SUN.x / k, dz = SUN.z / k, rise = SUN.y / k * st; let top = -1e9; for (const v of h) top = Math.max(top, v);

@@ -1,6 +1,7 @@
 // Fahrzeugeffekte der Stufe „Ultra“: Lichthöfe, Scheinwerferkegel, Funken, glühende Bremsen, fallendes Laub.
 import * as THREE from '../vendor/three.module.js';
 import { U } from './gfx.js';
+import { NIGHT, TRACK } from './tracks.js';
 import { SPEC } from './physics.js';
 import { rng } from './rand.js';
 const MAXG = 72, NS = 420, ADD = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
@@ -17,15 +18,15 @@ export class UltraFx {
     // Lichtkegel in Regen und Schnee, dazu echtes Licht vor dem eigenen Auto
     const cone = new THREE.CylinderGeometry(.1, 2.1, 13, 28, 1, true).translate(0, -6.5, 0).rotateX(-Math.PI / 2 + .035), cm = this.cm = new THREE.ShaderMaterial({ ...ADD, side: THREE.DoubleSide, uniforms: { k: { value: 0 }, t: U.uTime }, vertexShader: 'varying float l;varying vec3 n,e;void main(){l=uv.y;vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;e=p.xyz;gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform float k;varying float l;varying vec3 n,e;void main(){float f=abs(dot(normalize(n),normalize(e)));gl_FragColor=vec4(vec3(.8,.9,1.)*k*pow(l,3.)*f*f*f*smoothstep(5.,11.,-e.z),1.);}' });
     this.cones = cars.map(c => [-1, 1].map(s => { const m = new THREE.Mesh(cone, cm); m.position.set(s * .66, .66, 2.15); m.visible = false; m.layers.set(1); c.view.root.add(m); return m; }));
-    const l = this.spot = new THREE.SpotLight(0xe6efff, 0, 60, .5, .8, 1.1); l.position.set(0, .8, 2.1); l.target.position.set(0, -.4, 16); l.visible = false; cars[0].view.root.add(l, l.target);
+    const l = this.spot = new THREE.SpotLight(0xe6efff, 0, NIGHT ? 110 : 60, .5, .8, 1.1); l.position.set(0, .8, 2.1); l.target.position.set(0, -.4, 16); l.visible = false; cars[0].view.root.add(l, l.target);
     const ring = new THREE.RingGeometry(.085, .19, 48).rotateY(Math.PI / 2);
     for (const c of cars) { c.fxs = { heat: 0, gear: 1, thr: 0, hit: 0 }; c.heatM = [0, 1].map(() => new THREE.MeshBasicMaterial({ ...ADD, color: 0, side: THREE.DoubleSide, toneMapped: false, fog: false })); c.view.wheels.forEach((w, i) => { const o = new THREE.Mesh(ring, c.heatM[i < 2 ? 0 : 1]); o.position.x = i % 2 ? -.024 : .024; w.sp.add(o); (c.rings ??= []).push(o); }); }
   }
-  tier(on) { this.on = on; this.spot.visible = on; this.glow.visible = this.sparks.visible = on; if (!on) { this.leaves.visible = false; for (const p of this.cones) for (const m of p) m.visible = false; for (const c of this.cars) for (const o of c.rings) o.visible = false; } }
+  tier(on) { this.on = on; this.spot.visible = on || NIGHT; this.glow.visible = this.sparks.visible = on; if (!on) { this.leaves.visible = false; for (const p of this.cones) for (const m of p) m.visible = false; for (const c of this.cars) for (const o of c.rings) o.visible = false; } }
   add(p, r, g, b, s) { if (this.n >= MAXG) return; this.gp.set(p, this.n * 3); this.gc.set([r, g, b, s], this.n++ * 4); }
   burst(x, y, z, vx, vz, n, up = 3) { for (let i = 0; i < n; i++) { const s = this.st[this.si++ % NS], a = Math.random() * 6.283, q = Math.random() * 5; s.l = .25 + Math.random() * .6; s.p = [x, y, z]; s.v = [vx + Math.cos(a) * q, Math.random() * up + .4, vz + Math.sin(a) * q]; } }
   update(dt, cam, active, type, height) {
-    if (!this.on) return; const dry = type === 'dry', C = cam.position; this.n = 0; this.glow.material.uniforms.h.value = this.leaves.material.uniforms.h.value = height / (2 * Math.tan(cam.fov * Math.PI / 360)); this.leaves.visible = dry; this.leaves.material.uniforms.cam.value.copy(C); this.cm.uniforms.k.value = type === 'rain' ? .16 : .1; this.spot.intensity = dry ? 0 : 24;
+    this.spot.intensity = NIGHT ? 95 : type === 'dry' ? 0 : 24; if (!this.on) return; const dry = type === 'dry' && !NIGHT, C = cam.position; this.n = 0; this.glow.material.uniforms.h.value = this.leaves.material.uniforms.h.value = height / (2 * Math.tan(cam.fov * Math.PI / 360)); this.leaves.visible = dry && TRACK.theme === 'wald'; this.leaves.material.uniforms.cam.value.copy(C); this.cm.uniforms.k.value = type === 'dry' ? .035 : type === 'rain' ? .16 : .1; 
     this.cars.forEach((c, i) => {
       const vis = active.includes(c), S = c.fxs, k = c.car; for (const m of this.cones[i]) m.visible = vis && !dry; for (const o of c.rings) o.visible = vis; if (!vis || !c.pos) return; const [x, y, z, yaw] = c.pos, s = Math.sin(yaw), q = Math.cos(yaw), at = (l, h, f) => [x + s * f + q * l, y + h - k.gradF * f, z + q * f - s * l];
       const dx = C.x - x, dz = C.z - z, D = Math.hypot(dx, dz) || 1, facing = (dx * s + dz * q) / D, br = c.brake > .05;

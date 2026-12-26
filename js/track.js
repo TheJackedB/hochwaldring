@@ -1,10 +1,10 @@
 // Strecke: Mittellinie aus Kontrollpunkten, Höhenprofil, Ideallinie und Tempoprofil.
 import { SPEC, G, RHO } from './physics.js';
 import { puddleMap } from './weather.js';
-const PTS = [[150, 0], [420, 0], [690, 0], [860, 40], [900, 170], [800, 240], [660, 235], [560, 240], [525, 285], [560, 330], [660, 345], [780, 380], [860, 470], [950, 560], [1040, 680], [1030, 850], [900, 960], [720, 960], [600, 870], [520, 740], [400, 680], [290, 750], [280, 900], [340, 1060], [270, 1200], [90, 1250],
-  [-90, 1200], [-150, 1060], [-90, 920], [20, 800], [10, 670], [-110, 600], [-250, 650], [-330, 790], [-420, 950], [-580, 1010], [-740, 930], [-780, 760], [-690, 650], [-620, 610], [-600, 540], [-540, 490], [-530, 420], [-600, 360], [-720, 320], [-850, 220], [-850, 70], [-720, 0], [-450, 0], [-150, 0]];
+import { TRACK, trackById } from './tracks.js';
 const mod = (a, n) => ((a % n) + n) % n;
-export function buildTrack() {
+export function buildTrack(id = TRACK.id) {
+  const def = trackById(id), PTS = def.pts;
   // Catmull-Rom (zentripetal genug durch gleichmäßige Punkte), dann gleichmäßig abtasten und glätten
   const raw = [], P = PTS.length;
   for (let i = 0; i < P; i++) {
@@ -15,7 +15,7 @@ export function buildTrack() {
     }
   }
   let pts = resample(raw, 2);
-  for (let it = 0; it < 90; it++) pts = pts.map((p, i) => { const a = pts[mod(i - 1, pts.length)], b = pts[(i + 1) % pts.length]; return [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4]; });
+  for (let it = 0; it < def.smooth; it++) pts = pts.map((p, i) => { const a = pts[mod(i - 1, pts.length)], b = pts[(i + 1) % pts.length]; return [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4]; });
   pts = resample(pts, 2);
   const N = pts.length, x = new Float64Array(N), z = new Float64Array(N);
   pts.forEach((p, i) => { x[i] = p[0]; z[i] = p[1]; });
@@ -26,7 +26,7 @@ export function buildTrack() {
     const a = mod(i - 1, N), b = (i + 1) % N, dx = x[b] - x[a], dz = z[b] - z[a], l = Math.hypot(dx, dz);
     tx[i] = dx / l; tz[i] = dz / l;
     const p = i / N * 2 * Math.PI;
-    y[i] = 30 + 15 * Math.sin(p - 0.5) + 9 * Math.sin(2 * p + 1.1) + 4.5 * Math.sin(5 * p + 0.4);
+    y[i] = def.y(p);
   }
   for (let i = 0; i < N; i++) { const a = mod(i - 3, N), b = (i + 3) % N; k[i] = Math.asin(tx[b] * tz[a] - tz[b] * tx[a]) / (6 * ds); }
   // Auslauf bis zur Leitplanke; innen an engen Kurven schmaler, damit sich nichts überschneidet
@@ -37,7 +37,7 @@ export function buildTrack() {
     for (let n = 0; n < 40; n++) w = w.map((v, i) => Math.min(v, (w[mod(i - 1, N)] + w[(i + 1) % N]) / 2 + 0.02));
     return Float64Array.from(w);
   };
-  const T = { N, ds, L, half, x, z, y, tx, tz, k, wallL: side(1), wallR: side(-1) };
+  const T = { id: def.id, N, ds, L, half, x, z, y, tx, tz, k, wallL: side(1), wallR: side(-1) };
   T.query = (px, pz, prev) => {
     let bi = 0, bd = Infinity;
     const scan = (from, to) => { for (let j = from; j <= to; j++) { const i = mod(j, N), d = (x[i] - px) ** 2 + (z[i] - pz) ** 2; if (d < bd) { bd = d; bi = i; } } };

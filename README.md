@@ -3,13 +3,14 @@
 3D-Rennsimulation im Browser (Three.js, kein Build-Schritt).
 
 - `npm start` startet einen lokalen Server auf http://localhost:5173
-- `npm test` prüft Fahrphysik, Fahrstabilität, Strecke und KI ohne Browser
+- `npm test` prüft Fahrphysik, Fahrstabilität, alle Strecken, Karriere und KI ohne Browser
 - `node test/keyboard.cjs` und `node test/browser.cjs <ordner>` testen im Browser (Playwright, Server muss laufen)
 - `node test/features.cjs <ordner>` prüft Startplätze, Umsehen und Rückspiegel im Browser
 - `node test/hud.cjs <ordner>` prüft den Regler für die Anzeigengröße
 - `node test/audio.cjs [ordner]` misst Pegel und Übersteuerung je Wetter und legt auf Wunsch WAV-Dateien ab
 - `node test/ultra.cjs` prüft die Grafikstufe „Ultra“: Texturen, Shader, Wechsel der Stufen
 - `node test/cars.cjs` prüft Autoauswahl, Wertetabelle, Flammen und Knalle
+- `node test/career.cjs [ordner]` prüft Streckenwechsel, Verdienst, Kauf, Upgrades, Lachgas und Meisterschaft im Browser
 - `node test/fps.cjs` prüft FPS-Anzeige und automatische Anpassung an die Bildrate
 - `node test/update.cjs` prüft, dass Besucher mit altem Browser-Cache die neue Version bekommen
 - Nach jeder Änderung an `js/` oder `index.html`: `npm run version-stamp`, sonst mischen Browser alte und neue Dateien (`npm test` prüft das)
@@ -24,7 +25,11 @@ Test: `node test/online.cjs` (Anleitung im Dateikopf).
 | Datei | Inhalt |
 |---|---|
 | `js/physics.js` | Fahrzeugdaten (`SPEC`), Reifen, Antrieb, Kollisionen |
-| `js/track.js` | Streckenverlauf (`PTS`), Höhen, Ideallinie, Tempoprofil |
+| `js/tracks.js` | Die vier Strecken: Verlauf, Höhen, Landschaft, Sonnenstand. Ein Wechsel lädt die Seite neu |
+| `js/themes.js` | Gelände und Bauten je Landschaft: Tafelberge, Küste, Stadt bei Nacht |
+| `js/career.js`, `js/garage.js` | Karriere: Geld, Level, Preise, Upgrades, Aufgaben, Meisterschaft; Anzeige im Menü |
+| `js/measure.js` | Misst Fahrwerte, für Wertetabelle und Upgrades |
+| `js/track.js` | Bau der Strecke, Höhen, Ideallinie, Tempoprofil |
 | `js/ai.js` | Gegner |
 | `js/net.js` | Online-Verbindung, Lobby, Weiterleitung |
 | `js/world.js` | Gelände, Berge, See, Strecke, Aufstellung der Bauten |
