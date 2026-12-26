@@ -7,6 +7,7 @@
 - `node test/keyboard.cjs` und `node test/browser.cjs <ordner>` testen im Browser (Playwright, Server muss laufen)
 - `node test/features.cjs <ordner>` prüft Startplätze, Umsehen und Rückspiegel im Browser
 - `node test/hud.cjs <ordner>` prüft den Regler für die Anzeigengröße
+- `node test/mixer.cjs <ordner>` prüft die Tonregler, das Speichern und die Wirkung je Geräuschgruppe
 - `node test/audio.cjs [ordner]` misst Pegel und Übersteuerung je Wetter und legt auf Wunsch WAV-Dateien ab
 - `node test/ultra.cjs` prüft die Grafikstufe „Ultra“: Texturen, Shader, Wechsel der Stufen
 - `node test/cars.cjs` prüft Autoauswahl, Wertetabelle, Flammen und Knalle
@@ -48,6 +49,7 @@ Test: `node test/online.cjs` (Anleitung im Dateikopf).
 | `js/gfx.js` | Boden- und Bauteilshader, Nässe- und Schnee-Shader, Spiegelungen, Niederschlag |
 | `js/engine.js`, `js/flames.js` | Motorklang je Auto, Auspuffflammen und wann es knallt |
 | `js/audio.js` | Motor, Reifen, Regen, Schneewind; alles berechnet, keine Tondateien |
+| `js/mixer.js` | Tonregler in Menü und Pause, Geräuschgruppen (`GROUPS`) |
 | `js/navi.js` | Navi: Kurvenerkennung, Karte in Fahrtrichtung, Ideallinie, Sprachansage |
 | `js/rearview.js` | Rückspiegel |
 | `js/speedfx.js` | Radiale Bewegungsunschärfe |
