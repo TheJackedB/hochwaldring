@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.js';
 const mod = (a, n) => ((a % n) + n) % n, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ss = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 import { rng } from './rand.js';
+import './fast.js';
 import { U, ROAD, TER, LAKE, patch } from './gfx.js';
 import { makeSurfaces } from './pbr.js';
 import { Light } from './light.js';
@@ -24,7 +25,7 @@ export function lake() {
 export function buildWorld(scene, renderer, T, fine = true) {
   const { N, half } = T, R = rng(11); ROAD.L = T.L;
   const P = (i, lat, dy = 0) => [T.x[i] + T.tz[i] * lat, T.y[i] + dy, T.z[i] - T.tx[i] * lat];
-  { const m = makeSurfaces(renderer, fine ? 1024 : 512); U.uA.value = m.A; U.uB.value = m.B; U.mean = m.mean; }
+  const surfaces = makeSurfaces(renderer, fine ? 1024 : 512); U.uA.value = surfaces.A; U.uB.value = surfaces.B; // noch leer, main.js ruft surfaces.draw()
 
   // Bänder entlang der Strecke
   const ribbon = (cols, colorF, mat, uvw = 6) => {
@@ -58,11 +59,11 @@ export function buildWorld(scene, renderer, T, fine = true) {
   { const kit = postKit(); for (let i = 0; i < N; i += 2) for (const s of [1, -1]) { const w = on(i, s * ((s > 0 ? T.wallL : T.wallR)[i] + .3), .45, s > 0 ? 0 : Math.PI); for (const [g, m] of kit) w(g, m, W, MET); } }
 
   // Gelände: flach an der Strecke, bewaldete Hügel, außen Berge mit Graten; Felsstufen in den Hängen, ein See im Westen
-  const { cx: CX, cz: CZ } = TER, HALF = TER.size / 2, near = [], coarse = []; for (let i = 0; i < N; i += 6) near.push(i); for (let i = 0; i < N; i += 30) coarse.push(i);
+  const { cx: CX, cz: CZ } = TER, HALF = TER.size / 2, pick = n => { const a = []; for (let i = 0; i < N; i += n) a.push(T.x[i], T.z[i], T.y[i]); return Float64Array.from(a); }, near = pick(6), coarse = pick(30); // x, z, y hintereinander: diese Schleife läuft hundert Millionen Mal
   const ridge = (x, y) => 1 - Math.abs(2 * noise(x, y) - 1), lakeR = (x, z) => Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz) + (fbm(x * .017 + 5, z * .017) - .46) * .45;
   const own = theme === 'wald' ? null : terrain(theme, T, fbm, ridge);
   const land = (x, z, set = near) => {
-    let bd = 1e12, bi = 0, sw = 0, sh = 0; for (const i of set) { const d = (T.x[i] - x) ** 2 + (T.z[i] - z) ** 2; if (d < bd) { bd = d; bi = i; } const w = 1 / (d + 200) ** 2; sw += w; sh += w * T.y[i]; }
+    let bd = 1e12, bi = 0, sw = 0, sh = 0; for (let k = 0; k < set.length; k += 3) { const a = set[k] - x, b = set[k + 1] - z, d = a * a + b * b, e = d + 200, w = 1 / (e * e); if (d < bd) { bd = d; bi = k; } sw += w; sh += w * set[k + 2]; } bi = set === near ? bi * 2 : bi * 10;
     if (own) { const d = Math.sqrt(bd), f = ss(theme === 'stadt' ? 24 : 30, 80, d); return [(T.y[bi] - 1) * (1 - f) + own(x, z, sh / sw, d) * f, d]; }
     const d = Math.sqrt(bd), out = ss(450, 1900, d), side = .3 + .7 * ss(-.75, .55, ((x - CX) * .45 + (z - CZ) * .89) / Math.hypot(x - CX, z - CZ, 1)); let h = sh / sw + (fbm(x * .0035 + 9, z * .0035) - .4) * 130 * ss(70, 800, d) + (fbm(x * .02, z * .02) - .4) * 7;
     if (out) { const r = ridge(x * .0009 + 3, z * .0009 + 7), q = r * .52 + ridge(x * .0021, z * .0021 + 4) * .27 * r + ridge(x * .0052 + 8, z * .0052) * .14 * r + ridge(x * .013, z * .013) * .07; h += out * side * (90 + 900 * q * q); }
@@ -74,16 +75,17 @@ export function buildWorld(scene, renderer, T, fine = true) {
     const SEG = 440, g = new THREE.PlaneGeometry(2, 2, SEG, SEG).rotateX(-Math.PI / 2), p = g.attributes.position, w = u => HALF * (.52 * u + .48 * u ** 5); for (let i = 0; i < p.count; i++) { const x = CX + w(p.getX(i)), z = CZ + w(p.getZ(i)); p.setXYZ(i, x, land(x, z)[0], z); }
     g.computeVertexNormals();
     // In Kacheln gezeichnet, damit alles außerhalb des Bildes wegfällt; Eckpunkte gemeinsam
-    const mat = patch(new THREE.MeshStandardMaterial({ metalness: 0 }), 'ground'), Q = 40, box = new THREE.Box3(), v = new THREE.Vector3();
+    const mat = patch(new THREE.MeshStandardMaterial({ metalness: 0 }), 'ground'), Q = 40, box = new THREE.Box3(), A = p.array;
     for (let a = 0; a < SEG; a += Q) for (let b = 0; b < SEG; b += Q) {
-      const idx = new Uint32Array(Q * Q * 6), t = new THREE.BufferGeometry(); let n = 0; box.makeEmpty();
-      for (let j = a; j < a + Q; j++) for (let i = b; i < b + Q; i++) { const o = j * (SEG + 1) + i, u = o + SEG + 1; idx.set([o, u, o + 1, u, u + 1, o + 1], n); n += 6; for (const c of [o, o + 1, u, u + 1]) box.expandByPoint(v.fromBufferAttribute(p, c)); }
+      const idx = new Uint32Array(Q * Q * 6), t = new THREE.BufferGeometry(); let n = 0, x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
+      for (let j = a; j < a + Q; j++) for (let i = b; i < b + Q; i++) { const o = j * (SEG + 1) + i, u = o + SEG + 1; idx[n++] = o; idx[n++] = u; idx[n++] = o + 1; idx[n++] = u; idx[n++] = u + 1; idx[n++] = o + 1; for (let c = o; c <= u + 1; c = c === o + 1 ? u : c + 1) { const k = c * 3; if (A[k] < x0) x0 = A[k]; if (A[k] > x1) x1 = A[k]; if (A[k + 1] < y0) y0 = A[k + 1]; if (A[k + 1] > y1) y1 = A[k + 1]; if (A[k + 2] < z0) z0 = A[k + 2]; if (A[k + 2] > z1) z1 = A[k + 2]; } }
+      box.min.set(x0, y0, z0); box.max.set(x1, y1, z1);
       t.setAttribute('position', p); t.setAttribute('normal', g.attributes.normal); t.setIndex(new THREE.BufferAttribute(idx, 1)); t.boundingBox = box.clone(); t.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
       const m = new THREE.Mesh(t, mat); m.receiveShadow = true; m.layers.set(1); scene.add(m);
     } }
   // Karte für Schatten der Berge, Wald und Wolken
   const height = { n: TER.n, size: TER.size, h: new Float32Array(TER.n ** 2) };
-  { const n = TER.n, d = U.uTer.value.image.data, f = THREE.DataUtils.toHalfFloat, per = (x, y, p) => { const X = x * p, Y = y * p, i = Math.floor(X), j = Math.floor(Y), u = ss(0, 1, X - i), v = ss(0, 1, Y - j), q = (a, b) => hash(mod(a, p) + p * 3, mod(b, p)); return (q(i, j) * (1 - u) + q(i + 1, j) * u) * (1 - v) + (q(i, j + 1) * (1 - u) + q(i + 1, j + 1) * u) * v; };
+  { const n = TER.n, d = U.uTer.value.image.data, f = THREE.DataUtils.toHalfFloat, lat = Object.fromEntries([8, 16, 32, 64].map(p => [p, Float64Array.from({ length: p * p }, (_, k) => hash(k % p + p * 3, k / p | 0))])), per = (x, y, p) => { const H = lat[p], X = x * p, Y = y * p, i = Math.floor(X), j = Math.floor(Y), u = ss(0, 1, X - i), v = ss(0, 1, Y - j), q = (a, b) => H[b % p * p + a % p]; return (q(i, j) * (1 - u) + q(i + 1, j) * u) * (1 - v) + (q(i, j + 1) * (1 - u) + q(i + 1, j + 1) * u) * v; };
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const o = j * n + i, x = CX + ((i + .5) / n - .5) * TER.size, z = CZ + ((j + .5) / n - .5) * TER.size, [h, D] = land(x, z, coarse), u = i / n, v = j / n; height.h[o] = h; d[o * 4 + 1] = f(woods(x, z, h, D)); d[o * 4 + 2] = f(h); d[o * 4 + 3] = f(per(u, v, 8) * .5 + per(u, v, 16) * .27 + per(u, v, 32) * .15 + per(u, v, 64) * .08); } }
   const light = new Light(scene, renderer, height);
   // See: dunkles Wasser mit kleinen Wellen, spiegelt den Himmel
@@ -143,7 +145,7 @@ export function buildWorld(scene, renderer, T, fine = true) {
   scene.traverse(m => m.isMesh && m.material.isMeshStandardMaterial && patch(m.material));
   // Pflanzen um den Betrachter nachführen; Umkreis und Dichte je Grafikstufe
   const plants = (eye, s, q, all) => { trees.update(eye, [0, 55, 80, 95][q]); lawn.update(eye, s, [0, .45, 1, 1][q], U.uSnow.value > 0, all); };
-  return { sky: light.sky, light, lights, plants, land, setWeather: t => light.setWeather(t), tier: q => { light.tier(q); U.uFine.value = q > 2 ? 1 : 0; }, nearTrees: on => { U.uNear.value = on ? trees.lim : 0; } };
+  return { surfaces, sky: light.sky, light, lights, plants, land, setWeather: t => light.setWeather(t), tier: q => { light.tier(q); U.uFine.value = q > 2 ? 1 : 0; }, nearTrees: on => { U.uNear.value = on ? trees.lim : 0; } };
 }
 
 // Reifenspuren (Ringpuffer) und Qualm

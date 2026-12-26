@@ -1,5 +1,6 @@
 // Nachbearbeitung der Stufe „Ultra“: Umgebungsverdeckung, Leuchten, Sonnenstrahlen, Linsenreflexe, Tiefenschärfe im Menü, Farbabstimmung.
 import * as THREE from '../vendor/three.module.js';
+import { compile } from './pbr.js';
 const VERT = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const HASH = 'float h1(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}';
 const LEVELS = 6;
@@ -47,6 +48,8 @@ export class UltraPost {
     if (this.rt.width === w && this.rt.height === h) return; const z = (t, d) => t.setSize(Math.max(1, w / d | 0), Math.max(1, h / d | 0)); z(this.rt, 1); z(this.ao, 2); z(this.aoB, 2); z(this.ray, 4); z(this.rayB, 4); this.down.forEach((t, i) => z(t, 2 << i)); this.up.forEach((t, i) => z(t, 2 << i));
   }
   pass(m, to) { this.q.material = m; this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); }
+  // Shader vorab übersetzen, wie sie render() braucht: alles in Zwischenbilder, nur m auf den Bildschirm
+  warm() { const r = this.r, old = r.getRenderTarget(), go = (t, l) => { const s = new THREE.Scene(); for (const m of l) s.add(new THREE.Mesh(this.q.geometry, m)); r.setRenderTarget(t); return compile(r, s, this.cam); }, p = [go(this.ao, [this.aoM, this.aoBlur, this.rayM, this.downM, this.upM, this.air.m[16] ??= this.air.mk(16), this.air.mix]), go(null, [this.m])]; r.setRenderTarget(old); return Promise.all(p); }
   // Speicher freigeben, wenn eine niedrigere Stufe gewählt wird
   release() { for (const t of [this.rt, this.ao, this.aoB, this.ray, this.rayB, ...this.down, ...this.up]) t.dispose(); }
   // sunDir: Richtung zur Sonne, sunK: Stärke der Strahlen; focus: Schärfeabstand in m (0 = aus)

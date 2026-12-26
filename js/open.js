@@ -97,7 +97,7 @@ class Lawn {
 }
 
 export function buildOpen(scene, renderer, M, fine = true) {
-  { const m = makeSurfaces(renderer, fine ? 1024 : 512); U.uA.value = m.A; U.uB.value = m.B; U.mean = m.mean; }
+  const surfaces = makeSurfaces(renderer, fine ? 1024 : 512); U.uA.value = surfaces.A; U.uB.value = surfaces.B; // noch leer, main.js ruft surfaces.draw()
   const S = o => new THREE.MeshStandardMaterial({ roughness: .95, metalness: 0, ...o }), parts = patch(S({ vertexColors: true }), 'parts');
   const mats = { road: patch(S({ vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 }), 'road'), verge: patch(S({ vertexColors: true, side: THREE.DoubleSide }), 'ground'), rail: patch(S({ vertexColors: true, side: THREE.DoubleSide }), 'parts'), parts, ground: patch(S({}), 'ground') };
   // Pfützen: eine Karte von 2048 m, die sich entlang jeder Straße wiederholt
@@ -126,5 +126,5 @@ export function buildOpen(scene, renderer, M, fine = true) {
   }
   const far = [0, 1, 2, 3, 4].map(() => ({ material: { color: { set() { } } } }));
   const plants = (eye, s, q, all) => { if (all) { roads.at = trees.on = ground.eye = null; } lawn.update(eye, [0, .4, .8, 1][q], U.uSnow.value > 0); stream(eye, 2.5, all); if (all) lawn.update(eye, [0, .4, .8, 1][q], U.uSnow.value > 0); trees.update(eye, [0, 55, 80, 95][q]); };
-  return { sky: light.sky, light, lights: far, plants, land: (x, z) => [M.land(x, z), M.out.d], puddle: P.puddleAt, parts, mats, ground, roads, trees, lawn, stream, setWeather: t => light.setWeather(t), tier: q => { light.tier(q); U.uFine.value = q > 2 ? 1 : 0; roads.R = R[q]; trees.R0 = RT[q]; ground.reach = [1, 1.2, 1.35, 1.6][q]; roads.at = trees.on = ground.eye = null; }, nearTrees: on => { U.uNear.value = on ? trees.lim : 0; }, get todo() { return ground.want.length + roads.want.length + trees.want.length; } };
+  return { surfaces, sky: light.sky, light, lights: far, plants, land: (x, z) => [M.land(x, z), M.out.d], puddle: P.puddleAt, parts, mats, ground, roads, trees, lawn, stream, setWeather: t => light.setWeather(t), tier: q => { light.tier(q); U.uFine.value = q > 2 ? 1 : 0; roads.R = R[q]; trees.R0 = RT[q]; ground.reach = [1, 1.2, 1.35, 1.6][q]; roads.at = trees.on = ground.eye = null; }, nearTrees: on => { U.uNear.value = on ? trees.lim : 0; }, get todo() { return ground.want.length + roads.want.length + trees.want.length; } };
 }
