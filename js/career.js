@@ -35,10 +35,12 @@ export class Career {
     this.owned = ['m2', ...Object.keys(SHOP).filter(c => c !== 'm2' && Array.isArray(d.owned) && d.owned.includes(c))];
     this.ups = Object.fromEntries(Object.keys(SHOP).map(c => [c, Object.fromEntries(UPS.map(u => [u.id, int(d.ups?.[c]?.[u.id], 0, 3)]))]));
     this.medals = Object.fromEntries(TRACKS.map(t => [t.id, int(d.medals?.[t.id], 0, 3)]));
+    // Offene Welt: Sterne je Blitzer und Schanze, gefundene Tafeln und Orte, beste Plätze, letzter Standort
+    const w = d.world ?? {}, map = (o, hi) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).slice(0, 99).map(([k, v]) => [k, int(v, 0, hi)])), ids = a => [...new Set(Array.isArray(a) ? a.filter(v => typeof v === 'string' || Number.isInteger(v)) : [])].slice(0, 99); this.world = { cams: map(w.cams, 3), jumps: map(w.jumps, 3), boards: ids(w.boards), places: ids(w.places), races: map(w.races, 6), pos: Array.isArray(w.pos) && w.pos.length === 3 && w.pos.every(Number.isFinite) ? w.pos : null };
     this.tasks = (Array.isArray(d.tasks) ? d.tasks : []).filter(t => t && taskById(t.id)).slice(0, 3).map(t => ({ id: t.id, v: Math.max(0, +t.v || 0) })); this.fill();
     const c = d.cup; this.cup = c && Array.isArray(c.points) && c.points.length === 6 ? { round: int(c.round, 0, 3), diff: int(c.diff, 0, 3), points: c.points.map(p => int(p, 0, 999)), wx: TRACKS.map((t, i) => t.weather.includes(c.wx?.[i]) ? c.wx[i] : 'dry') } : null;
   }
-  data() { const { money, xp, streak, wins, races, cups, next, owned, ups, medals, tasks, cup } = this; return { money, xp, streak, wins, races, cups, next, owned, ups, medals, tasks, cup }; }
+  data() { const { money, xp, streak, wins, races, cups, next, owned, ups, medals, tasks, cup, world } = this; return { money, xp, streak, wins, races, cups, next, owned, ups, medals, tasks, cup, world }; }
   commit() { this.save(this.data()); }
   get level() { return levelAt(this.xp); }
   // Anteil bis zum nächsten Level
@@ -60,6 +62,8 @@ export class Career {
     this.run(e, out); const xp = Math.round(30 * e.km * DIFF[e.diff] * (.4 + .6 * POS[e.pos - 1])); return this.book(out, xp, before);
   }
   book(out, xp, before) { this.xp += xp; const sum = out.reduce((a, l) => a + l[1], 0); this.money += sum; const level = this.level, r = { lines: out, sum, xp, level: level > before ? level : 0, unlocked: Object.keys(SHOP).filter(c => SHOP[c].level > before && SHOP[c].level <= level && !this.has(c)) }; this.commit(); return r; }
+  // Verdienst in der offenen Welt: ein Posten, sofort gutgeschrieben
+  gain(text, cr, xp = 0) { const before = this.level; return this.book([[text, Math.round(cr)]], Math.round(xp), before); }
   // Zeitfahren: medal 0..3 (Bronze, Silber, Gold); jede Medaille zahlt je Strecke einmal
   record(track, medal) { const before = this.level, out = [], old = this.medals[track] ?? 0; for (let m = old + 1; m <= medal; m++) out.push([`${['', 'Bronze', 'Silber', 'Gold'][m]} auf ${trackById(track).name}`, [0, 1500, 3000, 6000][m]]); this.medals[track] = Math.max(old, medal); this.run({ record: 1 }, out); return this.book(out, 40, before); }
   // Meisterschaft über alle Strecken
