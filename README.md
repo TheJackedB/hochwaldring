@@ -7,6 +7,8 @@
 - `node test/keyboard.cjs` und `node test/browser.cjs <ordner>` testen im Browser (Playwright, Server muss laufen)
 - `node test/features.cjs <ordner>` prüft Startplätze, Umsehen und Rückspiegel im Browser
 - `node test/hud.cjs <ordner>` prüft den Regler für die Anzeigengröße
+- `node test/update.cjs` prüft, dass Besucher mit altem Browser-Cache die neue Version bekommen
+- Nach jeder Änderung an `js/` oder `index.html`: `npm run version-stamp`, sonst mischen Browser alte und neue Dateien (`npm test` prüft das)
 
 ## Online-Rennen
 

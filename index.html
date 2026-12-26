@@ -2,6 +2,15 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<!-- version --><meta name="version" content="c131357785"><script type="importmap">{"imports":{"./js/ai.js":"./js/ai.js?v=c131357785","./js/audio.js":"./js/audio.js?v=c131357785","./js/carmodel.js":"./js/carmodel.js?v=c131357785","./js/gfx.js":"./js/gfx.js?v=c131357785","./js/main.js":"./js/main.js?v=c131357785","./js/net.js":"./js/net.js?v=c131357785","./js/physics.js":"./js/physics.js?v=c131357785","./js/rand.js":"./js/rand.js?v=c131357785","./js/rearview.js":"./js/rearview.js?v=c131357785","./js/speedfx.js":"./js/speedfx.js?v=c131357785","./js/track.js":"./js/track.js?v=c131357785","./js/weather.js":"./js/weather.js?v=c131357785","./js/world.js":"./js/world.js?v=c131357785"}}</script><!-- /version -->
+<script>
+// Liegt auf dem Server eine neuere Version, Seite einmal frisch laden (GitHub Pages erlaubt Browsern 10 Minuten alten Stand)
+fetch(location.pathname, { cache: 'reload' }).then(r => r.ok ? r.text() : '').then(t => {
+  const v = /name="version" content="(\w+)"/.exec(t)?.[1], here = document.querySelector('meta[name=version]').content, g = window.__game;
+  if (!v || v === here || sessionStorage.getItem('hochwald.v') === v || (g && (g.state !== 'menu' || g.net))) return;
+  sessionStorage.setItem('hochwald.v', v); location.reload();
+}).catch(() => {});
+</script>
 <title>Hochwaldring Rennsimulation</title>
 <meta name="claude:search" content="3D racing simulator played in the browser on a PC with keyboard or gamepad. Drive a BMW M2 on a fictional forest circuit against five computer opponents or alone in a time trial against your own ghost. Realistic tyre, weight transfer and downforce model, sun, rain with reflecting puddles or snow, German interface. Also: Rennspiel, Autorennen, sim racing, car game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -94,6 +103,6 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,t
 </form>
 <div id="pause" class="panel" hidden><h1 id="ptitle">Pause</h1><div id="result"></div><label class="vol" id="phud">Anzeigengröße <input type="range" class="hudsize" min="60" max="150" step="5"><output class="hudval"></output></label><button class="go" id="resume" type="button">Weiterfahren</button><button class="alt" id="restart" type="button">Neu starten</button><button class="alt" id="tomenu" type="button">Zum Menü</button></div>
 <div id="load">Strecke wird gebaut …</div>
-<script type="module" src="js/main.js"></script>
+<script type="module">import './js/main.js';</script>
 </body>
 </html>
