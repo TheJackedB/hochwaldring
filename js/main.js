@@ -10,7 +10,7 @@ import { Net, cleanCode } from './net.js';
 const $ = id => document.getElementById(id), clamp = (v, a, b) => v < a ? a : v > b ? b : v, DT = 1 / 120;
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('hochwald.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('hochwald.' + k, JSON.stringify(v)); } catch { } } };
 const fmt = t => { if (t == null) return '–'; const m = Math.round(t * 1000); return `${m / 60000 | 0}:${String(m / 1000 % 60 | 0).padStart(2, '0')}.${String(m % 1000).padStart(3, '0')}`; };
-const COLORS = [['#c9201a', '#f2f2ee', 'Rot'], ['#f2f2ee', '#c9201a', 'Weiß'], ['#17508f', '#f3c417', 'Blau'], ['#f3c417', '#1d1f22', 'Gelb'], ['#2a2d31', '#e8641b', 'Graphit']];
+const COLORS = [['#c9201a', '#f2f2ee', 'Rot'], ['#f2f2ee', '#c9201a', 'Weiß'], ['#17508f', '#f3c417', 'Blau'], ['#f3c417', '#1d1f22', 'Gelb'], ['#2a2d31', '#e8641b', 'Graphit'], ['#17a3a8', '#f2f2ee', 'Türkis']];
 const RIVALS = [['Varga', '#1f7a4d', '#f2f2ee', '7'], ['Lindqvist', '#2f6fc0', '#f2f2ee', '21'], ['Okoro', '#e8641b', '#1d1f22', '33'], ['Bellini', '#d9d9d2', '#17508f', '48'], ['Hartwig', '#6d2b7d', '#f3c417', '90']];
 const PACE = [[.8, .82, .84, .86, .88], [.88, .9, .915, .93, .945], [.955, .97, .98, .99, 1.005]];
 

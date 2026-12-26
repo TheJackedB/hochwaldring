@@ -2,7 +2,7 @@
 // leitet Fahrzeugdaten weiter und rechnet die KI. PeerJS vermittelt nur den Verbindungsaufbau.
 const PREFIX = 'hochwaldring-v1-', ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', MAX = 6, SILENT = 12000;
 let lib; const load = () => lib ??= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/peerjs.min.js'; s.onload = () => ok(window.Peer); s.onerror = () => { lib = null; no(new Error('lib')); }; document.head.append(s); });
-const cleanName = n => String(n ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 14) || 'Gast', cleanCol = c => Math.min(4, Math.max(0, c | 0));
+const cleanName = n => String(n ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 14) || 'Gast', cleanCol = c => Math.min(5, Math.max(0, c | 0));
 const okState = a => Array.isArray(a) && a.length === 21 && a.every(Number.isFinite);
 export const cleanCode = c => String(c).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
 const TEXT = { 'peer-unavailable': 'Unter diesem Code ist kein Rennen offen.', 'browser-incompatible': 'Dein Browser unterstützt keine Direktverbindungen.', lib: 'Online-Modul konnte nicht geladen werden.' };
@@ -35,10 +35,11 @@ export class Net {
     c.on('data', m => this.fromHost(m)); c.on('close', () => this.fail('Verbindung zum Gastgeber verloren.')); c.on('error', () => this.fail('Verbindung fehlgeschlagen.'));
     this.timer = setInterval(() => { this.ping(); if (performance.now() - this.seen > (this.linked ? SILENT : 20000)) this.fail(this.linked ? 'Verbindung zum Gastgeber verloren.' : 'Keine Direktverbindung möglich. Vermutlich blockiert sie eines der beiden Netze.'); }, 1000);
   }
+  freeColor(want) { const used = this.players.map(p => p.color); return used.includes(want) ? [0, 1, 2, 3, 4, 5].find(c => !used.includes(c)) ?? want : want; }
   ping() { if (this.up?.open) this.up.send({ k: 'p', t: performance.now() }); }
   fromClient(c, m) {
     if (!m || typeof m !== 'object') return; const p = this.conns.get(c);
-    if (m.k === 'hi' && !p) { if (this.conns.size + 1 >= MAX) { c.send({ k: 'full' }); setTimeout(() => c.close(), 500); return; } const n = { id: this.next++, name: cleanName(m.name), color: cleanCol(m.color), seen: performance.now() }; this.conns.set(c, n); this.players.push(n); this.roster(); return; }
+    if (m.k === 'hi' && !p) { if (this.conns.size + 1 >= MAX) { c.send({ k: 'full' }); setTimeout(() => c.close(), 500); return; } const n = { id: this.next++, name: cleanName(m.name), color: this.freeColor(cleanCol(m.color)), seen: performance.now() }; this.conns.set(c, n); this.players.push(n); this.roster(); return; }
     if (m.k === 'p' && Number.isFinite(m.t)) return void c.send({ k: 'q', t: m.t, h: performance.now() }), p && (p.seen = performance.now());
     if (!p) return; p.seen = performance.now();
     if (m.k === 's' && Array.isArray(m.a) && okState(m.a[0])) { const a = m.a[0]; a[0] = p.id; for (const o of this.conns.keys()) if (o !== c && o.open) o.send({ k: 's', a: [a] }); this.cb.state(a); }

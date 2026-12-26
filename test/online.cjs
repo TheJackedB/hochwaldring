@@ -1,13 +1,17 @@
-// Online-Test: 3 Browserfenster in einem Rennen. Braucht npm start und einen lokalen PeerServer:
+// Online-Test: node test/online.cjs <ordner> [abbruch]. 3 Browserfenster in einem Rennen. Braucht npm start und einen lokalen PeerServer:
 // npx -p peer peerjs --host 127.0.0.1 --port 9000 --path /
 const { chromium } = require('playwright'), out = process.argv[2] || '.';
 (async () => { let bad = 0; const ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) bad++; };
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
   const mk = async (n, hash = '') => { const c = await b.newContext({ viewport: { width: 420, height: 260 } }), p = await c.newPage(); p.on('pageerror', e => console.log(n, 'PAGEERROR', e.stack)); await p.addInitScript(() => { window.__peer = { host: '127.0.0.1', port: 9000, path: '/' }; window.__auto = true; }); await p.goto('http://localhost:5173/' + hash); await p.waitForFunction(() => window.__game, null, { timeout: 60000 }); if (!hash) await p.click('#m-online', { force: true }); await p.fill('#nm', n); return p; };
+  if (process.argv[3] === 'abbruch') {
+    const g = await mk('Anna'); await g.click('#nhost'); await g.waitForFunction(() => document.getElementById('lcode').textContent.length === 5); const p = await mk('Ben', '#r-' + await g.textContent('#lcode')); await p.click('#njoin'); await g.waitForFunction(() => __game.net.players.length === 2);
+    await g.click('#lstart'); await p.waitForFunction(() => __game.state === 'drive'); await g.context().close(); await p.waitForFunction(() => document.getElementById('nerr').textContent.includes('verloren'), null, { timeout: 25000 }); ok(true, 'Gastgeber weg wird gemeldet'); await b.close(); process.exit(bad ? 1 : 0);
+  }
   const h = await mk('Anna'); await h.click('#nhost'); await h.waitForFunction(() => document.getElementById('lcode').textContent.length === 5); const code = await h.textContent('#lcode');
   const ps = [h, ...await Promise.all(['Ben', '<b>Cy</b>'].map(async n => { const p = await mk(n, '#r-' + code); await p.click('#njoin'); return p; }))];
-  await h.waitForFunction(() => __game.net.players.length === 3); ok(true, 'Lobby mit 3 Spielern'); await h.setViewportSize({ width: 900, height: 900 }); await h.screenshot({ path: out + '/lobby.png' }); await h.setViewportSize({ width: 420, height: 260 });
-  await h.click('#l-1', { force: true }); await h.click('#lstart'); await ps[1].waitForFunction(() => __game.state === 'drive'); await h.waitForTimeout(18000);
+  await h.waitForFunction(() => __game.net.players.length === 3); ok(await h.evaluate(() => new Set(__game.net.players.map(p => p.color)).size === 3), 'Lobby mit 3 Spielern, eigene Farben'); await h.setViewportSize({ width: 900, height: 900 }); await h.screenshot({ path: out + '/lobby.png' }); await h.setViewportSize({ width: 420, height: 260 });
+  await h.click('#l-1', { force: true }); await h.click('#lstart'); await ps[1].waitForFunction(() => __game.state === 'drive'); await h.waitForTimeout(12000);
   const snap = () => Promise.all(ps.map(p => p.evaluate(() => { const t = __game.net.now(); return { t, st: __game.state, clock: __game.clock, cars: Object.fromEntries(__game.active.map(c => [c.nid, { n: c.name, x: c.car.x, z: c.car.z, v: c.car.speed, own: !c.remote }])) }; })));
   const s = await snap(); let worst = 0; for (const o of s) for (const id in o.cars) { const src = s.find(q => q.cars[id]?.own).cars[id], own = s.find(q => q.cars[id].own); worst = Math.max(worst, Math.hypot(src.x - o.cars[id].x, src.z - o.cars[id].z) - src.v * Math.abs(own.t - o.t) / 1000); }
   ok(s.every(o => Object.keys(o.cars).length === 6), '6 Autos überall'); ok(s[0].cars[0].v > 10, 'fahren, v=' + s[0].cars[0].v.toFixed(0)); ok(worst < 6, 'größte Abweichung ' + worst.toFixed(1) + ' m'); ok(Math.max(...s.map(o => o.clock + (s[0].t - o.t) / 1000)) - Math.min(...s.map(o => o.clock + (s[0].t - o.t) / 1000)) < .5, 'Uhren gleich ' + s.map(o => o.clock.toFixed(2)));
@@ -17,5 +21,5 @@ const { chromium } = require('playwright'), out = process.argv[2] || '.';
   for (const p of ps) await p.evaluate(() => { const g = __game, c = g.cars[0]; g.put(c, -70, 0, 40); c.prog = c.lap * g.T.L - 70; });
   for (const p of ps) await p.waitForFunction(() => __game.state === 'result', null, { timeout: 30000 }); await h.waitForTimeout(800); const f = await Promise.all(ps.map(p => p.evaluate(() => __game.active.filter(c => c.human).map(c => [c.nid, c.finish?.toFixed(1)]).sort().join())));
   ok(f[0] === f[1], 'gleiche Zielzeiten ' + f.join(' | ')); await h.click('#restart'); await ps[1].waitForFunction(() => __game.state === 'menu' && !document.getElementById('lobby').hidden); ok(true, 'zurück in der Lobby');
-  await h.click('#lstart'); await ps[1].waitForFunction(() => __game.state === 'drive'); ok(true, 'zweites Rennen startet'); await h.context().close(); await ps[1].waitForFunction(() => document.getElementById('nerr').textContent.includes('verloren'), null, { timeout: 25000 }); ok(true, 'Gastgeber weg wird gemeldet');
+  await h.click('#lstart'); await ps[1].waitForFunction(() => __game.state === 'drive'); ok(true, 'zweites Rennen startet');
   await b.close(); process.exit(bad ? 1 : 0); })().catch(e => { console.log('FAIL', e.message); process.exit(1); });
