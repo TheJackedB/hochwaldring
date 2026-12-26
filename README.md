@@ -9,6 +9,7 @@
 - `node test/hud.cjs <ordner>` prüft den Regler für die Anzeigengröße
 - `node test/audio.cjs [ordner]` misst Pegel und Übersteuerung je Wetter und legt auf Wunsch WAV-Dateien ab
 - `node test/ultra.cjs` prüft die Grafikstufe „Ultra“: Texturen, Shader, Wechsel der Stufen
+- `node test/fps.cjs` prüft FPS-Anzeige und automatische Anpassung an die Bildrate
 - `node test/update.cjs` prüft, dass Besucher mit altem Browser-Cache die neue Version bekommen
 - Nach jeder Änderung an `js/` oder `index.html`: `npm run version-stamp`, sonst mischen Browser alte und neue Dateien (`npm test` prüft das)
 

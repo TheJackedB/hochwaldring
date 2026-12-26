@@ -28,7 +28,7 @@ function broad(seed, H, crown, n, lean = 1) {
 export const KINDS = 4;
 export class Trees {
   constructor(renderer, scene, list) {
-    const sp = sprays(), S = (o, k) => patch(new THREE.MeshStandardMaterial({ roughness: .92, side: THREE.DoubleSide, envMapIntensity: .55, ...o }), k), leafM = map => S({ map, vertexColors: true, alphaTest: .4 }, 'leaf'), B = bark(false), W = bark(true), wood = t => S({ ...t, side: THREE.FrontSide }, 'leafwood');
+    const sp = sprays(), S = ({ roughnessMap, ...o }, k) => patch(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, ...o }), k), leafM = map => S({ map, vertexColors: true, alphaTest: .4 }, 'leaf'), B = bark(false), W = bark(true), wood = t => S({ ...t, side: THREE.FrontSide }, 'leafwood');
     const beech = foliage(5, [104, 140, 54], 21, 2100), birch = foliage(8, [138, 158, 66], 14, 2300), spM = leafM(sp), bM = this.trunk = wood(B);
     this.k = [{ ...broad(31, 9, 3.3, 190), lm: leafM(beech), wm: bM }, { ...spruce(32, 12, 2.9), lm: spM, wm: bM }, { ...broad(33, 10.5, 2.5, 150, .9), lm: leafM(birch), wm: wood(W) }, { ...spruce(34, 14, 2.1), lm: spM, wm: bM }];
     this.list = list; this.grid = new Map(); this.at = null; this.cap = 260; const o = new THREE.Object3D(), tiles = {};
@@ -54,26 +54,28 @@ export class Trees {
 const WHITE = new THREE.Color(1, 1, 1);
 
 // Gras in Abschnitten von rund 24 m; ein kleiner Vorrat an Abschnitten wandert mit dem Auto mit
-const STEP = 12, FULL = 5200;
+const STEP = 12, FULL = 5200, PART = 1000;
 export class Grass {
   constructor(scene, T) {
     this.T = T; const c = cards(); for (const a of [.2, 1.25, 2.3]) c.card(V(0, -.03, 0), V(Math.sin(a) * .06, .46, Math.cos(a) * .06), V(Math.cos(a) * .4, 0, Math.sin(a) * .4), 0, 2, [0, 0, 0, 1], () => UP, 0xffffff, (p, t) => .5 + .5 * Math.min(1, t * 1.6));
     const g = c.geo(), u = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, .02 + .96 * u.getY(i), Math.max(0, (p.getY(i) + .03) / .46));
-    const m = patch(new THREE.MeshStandardMaterial({ map: blades(), vertexColors: true, roughness: 1, side: THREE.DoubleSide, alphaTest: .38, envMapIntensity: .5 }), 'grass'); this.n = Math.floor(T.N / STEP); this.slots = [];
+    const m = patch(new THREE.MeshLambertMaterial({ map: blades(), vertexColors: true, side: THREE.DoubleSide, alphaTest: .38 }), 'grass'); this.n = Math.floor(T.N / STEP); this.slots = [];
     for (let i = 0; i < 13; i++) { const im = new THREE.InstancedMesh(g, m, FULL); im.setColorAt(0, WHITE); im.receiveShadow = true; im.layers.set(4); im.chunk = -1; im.boundingSphere = new THREE.Sphere(); im.visible = false; scene.add(im); this.slots.push(im); }
   }
-  fill(im, chunk) {
-    const { T } = this, r = rng(chunk * 7 + 3), M = im.instanceMatrix.array, C = im.instanceColor.array, h = T.half;
-    for (let k = 0; k < FULL; k++) { const p = (chunk * STEP + r() * STEP) % T.N, i = Math.floor(p), j = (i + 1) % T.N, f = p - i, s = r() > .5 ? 1 : -1, w = (s > 0 ? T.wallL : T.wallR)[i], a = h + 1.16, q = r(), lat = s * (a + (w + 5 - a) * q), x = T.x[i] + (T.x[j] - T.x[i]) * f + T.tz[i] * lat, z = T.z[i] + (T.z[j] - T.z[i]) * f - T.tx[i] * lat, y = T.y[i] + (T.y[j] - T.y[i]) * f;
+  // Ein Abschnitt entsteht in Häppchen (from bis to), sonst stockt das Bild beim Fahren
+  fill(im, chunk, from = 0, to = FULL) {
+    const { T } = this, r = im.rnd = from ? im.rnd : rng(chunk * 7 + 3), M = im.instanceMatrix.array, C = im.instanceColor.array, h = T.half;
+    for (let k = from; k < to; k++) { const p = (chunk * STEP + r() * STEP) % T.N, i = Math.floor(p), j = (i + 1) % T.N, f = p - i, s = r() > .5 ? 1 : -1, w = (s > 0 ? T.wallL : T.wallR)[i], a = h + 1.16, q = r(), lat = s * (a + (w + 5 - a) * q), x = T.x[i] + (T.x[j] - T.x[i]) * f + T.tz[i] * lat, z = T.z[i] + (T.z[j] - T.z[i]) * f - T.tx[i] * lat, y = T.y[i] + (T.y[j] - T.y[i]) * f;
       const al = Math.abs(lat), wall = al > w - .9, edge = Math.min(1, (al - a) / 2.2), patchy = .5 + .5 * Math.sin(x * .31 + Math.sin(z * .23) * 2) * Math.sin(z * .27), S = .75 + r() * .6, H = (wall ? 1.25 + r() * .7 : (.3 + .28 * edge + .5 * patchy * edge) * (.75 + r() * .5)), b = r() * 6.283, cb = Math.cos(b) * S, sb = Math.sin(b) * S, o = k * 16;
       M[o] = cb; M[o + 1] = 0; M[o + 2] = -sb; M[o + 4] = 0; M[o + 5] = H; M[o + 6] = 0; M[o + 8] = sb; M[o + 9] = 0; M[o + 10] = cb; M[o + 12] = x; M[o + 13] = al > w + .55 ? y - .95 * Math.min(1, (al - w - .5)) : y - .02; M[o + 14] = z; M[o + 15] = 1; M[o + 3] = M[o + 7] = M[o + 11] = 0;
       const v = .72 + r() * .4 + patchy * .12, dry = r() * .12 + (1 - patchy) * .1; C[k * 3] = v * (.92 + dry); C[k * 3 + 1] = v; C[k * 3 + 2] = v * (.86 - dry); }
-    im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true; const c = T.at((chunk + .5) * STEP * T.ds); im.boundingSphere.center.set(c.x, c.y, c.z); im.boundingSphere.radius = 30; im.chunk = chunk;
+    im.instanceMatrix.addUpdateRange(from * 16, (to - from) * 16); im.instanceColor.addUpdateRange(from * 3, (to - from) * 3); im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true; im.done = to; const c = T.at((chunk + .5) * STEP * T.ds); im.boundingSphere.center.set(c.x, c.y, c.z); im.boundingSphere.radius = 30; im.chunk = chunk;
   }
   // s: Streckenposition; dens 0..1 je Grafikstufe. Höchstens zwei neue Abschnitte je Bild
   update(eye, s, dens, snow, all) {
     const own = Math.floor(s / this.T.ds / STEP), want = []; if (dens) for (let k = 0; k <= 8; k++) { want.push(mod(own + k, this.n)); if (k && k < 5) want.push(mod(own - k, this.n)); }
-    const free = this.slots.filter(m => !want.includes(m.chunk)); let made = 0; for (const c of want) if (!this.slots.some(m => m.chunk === c) && free.length && (all || made++ < 2)) this.fill(free.pop(), c);
-    for (const m of this.slots) { const d = Math.max(0, m.boundingSphere.center.distanceTo(eye) - 14), on = want.includes(m.chunk) && d < 112; m.visible = on; if (on) m.count = Math.round(FULL * dens * (snow ? .4 : 1) * Math.max(.14, 1 - d / 75) ** 1.15); }
+    const free = this.slots.filter(m => !want.includes(m.chunk)); const open = this.slots.find(m => m.done < FULL && want.includes(m.chunk)); if (open && !all) this.fill(open, open.chunk, open.done, Math.min(FULL, open.done + PART));
+    else for (const c of want) if (!this.slots.some(m => m.chunk === c && m.done) && free.length) { this.fill(free.pop(), c, 0, all ? FULL : PART); if (!all) break; }
+    for (const m of this.slots) { const d = Math.max(0, m.boundingSphere.center.distanceTo(eye) - 14), on = want.includes(m.chunk) && d < 112; m.visible = on; if (on) m.count = Math.min(m.done, Math.round(FULL * dens * (snow ? .4 : 1) * Math.max(.12, 1 - d / 68) ** 1.25)); }
   }
 }

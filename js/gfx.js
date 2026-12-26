@@ -59,7 +59,9 @@ export const blades = () => cutout(2048, 512, (g, w, h) => { const r = rng(6), W
     if (k === 3) for (let i = 0; i < 15; i++) { const x = X + W * (.14 + .72 * r()), y = h * (.2 + .42 * r()), c = [[242, 242, 232], [236, 200, 52], [150, 120, 205]][r() * 3 | 0]; g.strokeStyle = 'rgb(82,110,46)'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .5) * 16, h); g.stroke(); g.fillStyle = tone(c, .9); for (let j = 0; j < 7; j++) { const a = j / 7 * 6.283; g.beginPath(); g.ellipse(x + Math.cos(a) * 7, y + Math.sin(a) * 5, 5.4, 3.8, a, 0, 7); g.fill(); } g.fillStyle = 'rgb(214,160,36)'; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); } } }, [74, 98, 40]);
 
 // ---------- Nässe, Schnee, Pfützen als Zusatz zu MeshStandardMaterial
-const NOISE = `float hh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}float nn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y);}`;
+// Weiches Rauschen kommt aus einer Textur: ein Zugriff statt vier Berechnungen, der Boden braucht es bis zu 15-mal je Bildpunkt
+U.uNoise = { value: (() => { const r = rng(77), t = new THREE.DataTexture(Uint8Array.from({ length: 65536 }, () => r() * 256), 256, 256, THREE.RedFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })() };
+const NOISE = `uniform highp sampler2D uNoise;float hh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}float nn(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return textureLod(uNoise,(i+f+.5)/256.,0.).r;}`;
 export function patch(m, kind = 'prop') {
   if (m.userData.patched) return m; m.userData.patched = true; const road = kind === 'road', grassy = kind === 'grass', far = kind === 'leaffar', leaf = kind.startsWith('leaf') || grassy;
   m.customProgramCacheKey = () => 'wx-' + kind;
@@ -113,7 +115,7 @@ export function patch(m, kind = 'prop') {
   return m;
 }
 // Regentropfen auf Lack und Glas: Kugeln in einem Raster, angeschnitten von der Oberfläche, kippen die Normale
-export const BEADS = `float bh(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}vec3 beads(vec3 n,vec3 p,float k){if(k<=0.)return n;for(int i=0;i<2;i++){vec3 q=p*(i==0?34.:71.),c=floor(q);float r=bh(c)*.42;vec3 f=q-c-.5-(vec3(bh(c+3.),bh(c+5.),bh(c+9.))-.5)*.25;float l=length(f);if(l<r&&r>.14){f-=n*dot(f,n);n=normalize(n+f/r*1.5*k);}}return n;}`;
+export const BEADS = `float bh(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}vec3 beads(vec3 n,vec3 p,float k){if(k<=0.)return n;for(int i=0;i<2;i++){vec3 q=p*(i==0?34.:71.),c=floor(q);float r=bh(c)*.42;vec3 f=q-c-.5-(vec3(bh(c+3.),bh(c+5.),bh(c+9.))-.5)*.25;float l=length(f);if(l<r&&r>.14){f-=n*dot(f,n);n=normalize(n+f/r*.9*k);}}return n;}`;
 // Lack und Scheiben: scharfe Spiegelung der Umgebung (Würfelkarte um das eigene Auto)
 export function reflective(m, base, strength) {
   m.customProgramCacheKey = () => 'cube' + base + strength;
@@ -139,7 +141,7 @@ export class Mirror {
 }
 // Würfelkarte: pro Bild wird nur eine der sechs Seiten erneuert
 export class CarCube {
-  constructor(size = 512) { this.rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.cc = new THREE.CubeCamera(.6, 1500, this.rt); this.i = 0; U.uCube.value = this.rt.texture; }
+  constructor(size = 384) { this.rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.cc = new THREE.CubeCamera(.6, 700, this.rt); this.i = 0; U.uCube.value = this.rt.texture; }
   step(r, scene, x, y, z, faces) {
     const c = this.cc; if (c.coordinateSystem !== r.coordinateSystem) { c.coordinateSystem = r.coordinateSystem; c.updateCoordinateSystem(); } c.position.set(x, y + .7, z); c.updateMatrixWorld();
     const on = U.uCubeOn.value, mo = U.uMirOn.value; U.uCubeOn.value = 0; U.uMirOn.value = 0; U.uCube.value = null; /* nie lesen, worauf gerade gezeichnet wird */ for (let n = faces; n--;) { const k = this.i++ % 6, cam = c.children[k]; cam.layers.enable(1); this.rt.texture.generateMipmaps = k === 5; r.setRenderTarget(this.rt, k); r.clear(); r.render(scene, cam); } r.setRenderTarget(null); U.uCube.value = this.rt.texture; U.uCubeOn.value = on; U.uMirOn.value = mo;
