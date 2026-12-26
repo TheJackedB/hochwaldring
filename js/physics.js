@@ -39,7 +39,7 @@ export class Car {
     this.vx = Math.sin(yaw) * v; this.vz = Math.cos(yaw) * v;
     this.u = v; this.v = 0; this.ax = 0; this.ay = 0; this.vert = 0; this.vv = null;
     this.steer = 0; this.gear = 1; this.shiftT = 0; this.shiftWait = 0; this.rpm = this.spec.idle;
-    this.roll = this.rollV = this.pitch = this.pitchV = 0; this.gradF = this.gradL = 0; this.thr = 0; this.hit = 0;
+    this.air = false; this.roll = this.rollV = this.pitch = this.pitchV = 0; this.gradF = this.gradL = 0; this.thr = 0; this.hit = 0;
     for (const w of this.w) { w.om = v / this.spec.R; w.slip = 0; }
     if (v > 0) while (this.gear < 6 && v / this.spec.R * this.ratio(this.gear) * RPM > 6900 * this.rl) this.gear++;
   }
@@ -87,7 +87,7 @@ export class Car {
     this.u = u; this.v = v; this.steer = steer;
     const sp2 = u * u + v * v, q = 0.5 * RHO * sp2, W = this.w;
     // Radlasten
-    const W0 = S.m * G * clamp(1 + this.vert / G, 0.25, 1.9), down = q * S.cla;
+    const W0 = this.air ? 0 : S.m * G * clamp(1 + this.vert / G, 0.25, 1.9), down = this.air ? 0 : q * S.cla; // in der Luft trägt kein Rad
     const dx = this.ax * S.m * S.h / L / 2, dy = this.ay * S.m * S.h / (2 * S.half);
     const f = W0 * S.b / L / 2 + down * S.aeroFront / 2, r = W0 * S.a / L / 2 + down * (1 - S.aeroFront) / 2;
     W[0].Fz = f - dx - dy * S.rollFront; W[1].Fz = f - dx + dy * S.rollFront;
@@ -146,7 +146,7 @@ export class Car {
     Fx -= drag * u; Fy -= drag * v;
     const ax = Fx / S.m, ay = Fy / S.m, k = Math.min(1, dt * 28);
     this.ax += (ax - this.ax) * k; this.ay += (ay - this.ay) * k;
-    const gx = ax - G * this.gradF, gy = ay - G * this.gradL;
+    const g = this.air ? 0 : G, gx = ax - g * this.gradF, gy = ay - g * this.gradL;
     this.vx += (gx * sy + gy * cy) * dt; this.vz += (gx * cy - gy * sy) * dt;
     this.r += Mz / S.Iz * dt; this.r *= 1 - 0.25 * dt;
     this.x += this.vx * dt; this.z += this.vz * dt; this.yaw += this.r * dt;

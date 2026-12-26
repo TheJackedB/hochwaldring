@@ -38,12 +38,18 @@ export function buildTrack(id = TRACK.id) {
     return Float64Array.from(w);
   };
   const T = { id: def.id, N, ds, L, half, x, z, y, tx, tz, k, wallL: side(1), wallR: side(-1) };
+  lookups(T); racingLine(T); puddleMap(T);
+  return T;
+}
+// Nachschlagen auf der Mittellinie: query = Ort neben der Strecke, at = Punkt nach s Metern
+function lookups(T) {
+  const { N, ds, L, x, z, y, tx, tz } = T;
   T.query = (px, pz, prev) => {
     let bi = 0, bd = Infinity;
     const scan = (from, to) => { for (let j = from; j <= to; j++) { const i = mod(j, N), d = (x[i] - px) ** 2 + (z[i] - pz) ** 2; if (d < bd) { bd = d; bi = i; } } };
     if (prev) { scan(prev.i - 7, prev.i + 7); if (bd > 1600) scan(0, N - 1); } else scan(0, N - 1);
     let f = ((px - x[bi]) * tx[bi] + (pz - z[bi]) * tz[bi]) / ds; let i = bi;
-    if (f < 0) { i = mod(bi - 1, N); f += 1; } f = Math.min(Math.max(f, 0), 1);
+    if (f < 0) { i = mod(bi - 1, N); f += 1; } if (T.closed === false && (bi === 0 && i || i === N - 1)) { i = bi === 0 ? 0 : N - 2; f = bi === 0 ? 0 : 1; } f = Math.min(Math.max(f, 0), 1);
     const j = (i + 1) % N, m = (a) => a[i] + (a[j] - a[i]) * f;
     let ex = m(tx), ez = m(tz); const l = Math.hypot(ex, ez); ex /= l; ez /= l;
     const lat = (px - m(x)) * ez - (pz - m(z)) * ex;
@@ -51,13 +57,19 @@ export function buildTrack(id = TRACK.id) {
     return { i, s: (i + f) * ds, lat, y: m(y), tx: ex, tz: ez, nx: ez, nz: -ex, grade: g0 + (g1 - g0) * f, wallL: m(T.wallL), wallR: m(T.wallR) };
   };
   T.at = (s, lat = 0) => { const p = mod(s, L) / ds, i = Math.floor(p) % N, f = p - Math.floor(p), j = (i + 1) % N, m = a => a[i] + (a[j] - a[i]) * f; const ex = m(tx), ez = m(tz); return { i, x: m(x) + ez * lat, z: m(z) - ex * lat, y: m(y), tx: ex, tz: ez, yaw: Math.atan2(ex, ez) }; };
-  racingLine(T); puddleMap(T);
-  return T;
 }
+// Weg durch die offene Welt als Strecke: Punkte [x, z, y] alle paar Meter. Rundkurs mit Ideallinie oder Navi-Weg auf der rechten Spur
+export function routeTrack(points, closed, race) {
+  let p = lay(points, 2, closed); const n = p.length, at = i => closed ? mod(i, n) : Math.min(n - 1, Math.max(0, i)); for (let r = 0; r < 26; r++) p = p.map((v, i) => { const a = p[at(i - 1)], b = p[at(i + 1)]; return [(a[0] + 2 * v[0] + b[0]) / 4, (a[1] + 2 * v[1] + b[1]) / 4, v[2]]; });
+  p = lay(p, 2, closed); const N = p.length, A = () => new Float64Array(N), [x, z, y, tx, tz, k] = [A(), A(), A(), A(), A(), A()], I = i => closed ? mod(i, N) : Math.min(N - 1, Math.max(0, i)); let L = 0; p.forEach((q, i) => { [x[i], z[i], y[i]] = q; const o = p[(i + 1) % N]; if (closed || i < N - 1) L += Math.hypot(o[0] - q[0], o[1] - q[1]); }); const ds = closed ? L / N : L / (N - 1);
+  for (let i = 0; i < N; i++) { const a = I(i - 1), b = I(i + 1), dx = x[b] - x[a], dz = z[b] - z[a], l = Math.hypot(dx, dz) || 1; tx[i] = dx / l; tz[i] = dz / l; } for (let i = 0; i < N; i++) { const a = I(i - 3), b = I(i + 3); k[i] = Math.asin(Math.min(1, Math.max(-1, tx[b] * tz[a] - tz[b] * tx[a]))) / (6 * ds); }
+  const T = { id: 'weg', N, ds, L: N * ds, half: 5, x, z, y, tx, tz, k, wallL: A().fill(1e6), wallR: A().fill(1e6), closed, puddleAt: () => 0 }; lookups(T); if (race) racingLine(T); else { T.line = A().fill(-2.4); T.lineK = k; speedProfile(T); } return T;
+}
+function lay(p, step, closed) { if (closed) return resample(p.slice(0, -1), step); const c = [0]; for (let i = 1; i < p.length; i++) c.push(c[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); const M = Math.max(8, Math.round(c.at(-1) / step)), out = []; let j = 0; for (let i = 0; i <= M; i++) { const s = i / M * c.at(-1); while (j < p.length - 2 && c[j + 1] < s) j++; const f = (s - c[j]) / (c[j + 1] - c[j] || 1); out.push(p[j].map((v, q) => v + (p[j + 1][q] - v) * f)); } return out; }
 function resample(p, step) {
   const n = p.length, c = [0]; for (let i = 0; i < n; i++) c.push(c[i] + Math.hypot(p[(i + 1) % n][0] - p[i][0], p[(i + 1) % n][1] - p[i][1]));
   const M = Math.round(c[n] / step), out = []; let j = 0;
-  for (let i = 0; i < M; i++) { const s = i / M * c[n]; while (c[j + 1] < s) j++; const f = (s - c[j]) / (c[j + 1] - c[j]), a = p[j], b = p[(j + 1) % n]; out.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]); }
+  for (let i = 0; i < M; i++) { const s = i / M * c[n]; while (c[j + 1] < s) j++; const f = (s - c[j]) / (c[j + 1] - c[j]), a = p[j], b = p[(j + 1) % n]; out.push(a.map((v, q) => v + (b[q] - v) * f)); }
   return out;
 }
 function racingLine(T) {

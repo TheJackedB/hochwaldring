@@ -42,7 +42,7 @@ const SPECIES = {
   wald: (L, W, b, bi) => { const sp = L(sprays()); return [{ ...broad(31, 9, 3.3, 190), lm: L(foliage(5, [104, 140, 54], 21, 2100)), wm: b }, { ...spruce(32, 12, 2.9), lm: sp, wm: b, bg: 0x2a4c24 }, { ...broad(33, 10.5, 2.5, 150, .9), lm: L(foliage(8, [138, 158, 66], 14, 2300)), wm: bi }, { ...spruce(34, 14, 2.1), lm: sp, wm: b, bg: 0x2a4c24 }]; },
   wueste: (L, W, b) => { const k = L(cactusSkin()); return [{ ...broad(41, 2.1, 1.3, 90), lm: L(foliage(5, [150, 140, 84], 9, 2600)), wm: b, bg: 0x6a6238 }, { ...cactus(42, 5.2, 2), lm: k, wm: b, bg: 0x4c6034 }, { ...broad(43, 1.3, 1.1, 70), lm: L(foliage(8, [178, 158, 98], 8, 2400)), wm: b, bg: 0x7a6a40 }, { ...cactus(44, 6.8, 4), lm: k, wm: b, bg: 0x4c6034 }]; },
   kueste: (L, W, b) => { const f = L(frond()); return [{ ...broad(51, 6, 2.7, 170), lm: L(foliage(5, [122, 138, 92], 11, 2500)), wm: b, bg: 0x565f3e }, { ...palm(52, 9.5), lm: f, wm: b, bg: 0x47692c }, { ...broad(53, 8.5, 3.6, 170, .8), lm: L(foliage(8, [74, 112, 50], 12, 2700)), wm: b, bg: 0x33501f }, { ...palm(54, 12), lm: f, wm: b, bg: 0x47692c }]; },
-  stadt: (L, W, b, bi) => SPECIES.wald(L, W, b, bi),
+  stadt: (L, W, b, bi) => SPECIES.wald(L, W, b, bi), welt: (L, W, b, bi) => SPECIES.wald(L, W, b, bi),
 };
 // Arten: Buche, Fichte, Birke, schlanke Fichte
 export const KINDS = 4;
@@ -62,23 +62,28 @@ export class Trees {
     renderer.setClearColor(new THREE.Color(k.bg ?? 0x4c6428), 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(sc, cam); renderer.setRenderTarget(null); renderer.setClearColor(old, a); renderer.toneMapping = tm; return rt.texture;
   }
   cross(k) { const c = cards(), up = V(0, 1, 0); for (const a of [0, 1.047, 2.094]) { const s = V(Math.cos(a) * k.W, 0, Math.sin(a) * k.W); c.card(V(0, -.4, 0), V(0, k.H + .4, 0), s, 0, 3, [0, 0, 0, 1], p => V(p.x / k.W, .25 + .35 * p.y / k.H, p.z / k.W).add(V(-Math.sin(a) * .25, 0, Math.cos(a) * .25)).normalize(), 0xffffff, () => 1); } const g = c.geo(), p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, u.getY(i), (p.getY(i) + .4) / (k.H + .4)); g.deleteAttribute('color'); return g; }
+  at_(i, j) { return this.grid.get(i + ',' + j) ?? []; }
   // Bäume im Umkreis R als Detailmodell; der Fern-Shader blendet genau diese aus
   update(eye, R) {
-    if (this.at && this.R === R && this.at.distanceToSquared(eye) < 36) return; (this.at ??= V()).copy(eye); this.R = R; const n = new Array(KINDS).fill(0), near = [], c = Math.ceil(R / 60), gx = Math.floor(eye.x / 60), gz = Math.floor(eye.z / 60);
-    if (R) for (let i = -c; i <= c; i++) for (let j = -c; j <= c; j++) for (const t of this.grid.get(gx + i + ',' + (gz + j)) ?? []) { const d = Math.hypot(t.x - eye.x, t.z - eye.z); if (d < R) near.push([d, t]); }
+    if (this.at && this.R === R && this.at.distanceToSquared(eye) < 36) return; (this.at ??= V()).copy(eye); this.R = R; const n = new Array(KINDS).fill(0), near = [], K = this.cell ?? 60, c = Math.ceil(R / K), gx = Math.floor(eye.x / K), gz = Math.floor(eye.z / K);
+    if (R) for (let i = -c; i <= c; i++) for (let j = -c; j <= c; j++) for (const t of this.at_(gx + i, gz + j)) { const d = Math.hypot(t.x - eye.x, t.z - eye.z); if (d < R) near.push([d, t]); }
     near.sort((a, b) => a[0] - b[0]); let lim = R; for (const [d, t] of near) { if (n[t.k] >= this.cap) { lim = d; break; } const i = n[t.k]++; for (const m of this.k[t.k].near) { m.setMatrixAt(i, t.m); m.setColorAt(i, m.material === this.k[t.k].lm ? t.c : WHITE); } }
     this.k.forEach((k, i) => { for (const m of k.near) { m.count = n[i]; m.visible = n[i] > 0; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; } }); U.uEye.value.copy(eye); U.uNear.value = this.lim = lim;
   }
 }
-const WHITE = new THREE.Color(1, 1, 1);
+export const WHITE = new THREE.Color(1, 1, 1);
 
 // Gras in Abschnitten von rund 24 m; ein kleiner Vorrat an Abschnitten wandert mit dem Auto mit
 const STEP = 12, FULL = 5200, PART = 1000;
+// Büschel und Material der Halme, auch für die offene Welt
+export function tuft() {
+    const c = cards(); for (const a of [.2, 1.25, 2.3]) c.card(V(0, -.03, 0), V(Math.sin(a) * .06, .46, Math.cos(a) * .06), V(Math.cos(a) * .4, 0, Math.sin(a) * .4), 0, 2, [0, 0, 0, 1], () => UP, 0xffffff, (p, t) => .5 + .5 * Math.min(1, t * 1.6));
+    const g = c.geo(), u = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, .02 + .96 * u.getY(i), Math.max(0, (p.getY(i) + .03) / .46));
+    const m = patch(new THREE.MeshLambertMaterial({ map: blades(), vertexColors: true, side: THREE.DoubleSide, alphaTest: .38 }), 'grass'); return [g, m];
+}
 export class Grass {
   constructor(scene, T) {
-    this.T = T; const c = cards(); for (const a of [.2, 1.25, 2.3]) c.card(V(0, -.03, 0), V(Math.sin(a) * .06, .46, Math.cos(a) * .06), V(Math.cos(a) * .4, 0, Math.sin(a) * .4), 0, 2, [0, 0, 0, 1], () => UP, 0xffffff, (p, t) => .5 + .5 * Math.min(1, t * 1.6));
-    const g = c.geo(), u = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, .02 + .96 * u.getY(i), Math.max(0, (p.getY(i) + .03) / .46));
-    const m = patch(new THREE.MeshLambertMaterial({ map: blades(), vertexColors: true, side: THREE.DoubleSide, alphaTest: .38 }), 'grass'); this.n = Math.floor(T.N / STEP); this.slots = [];
+    this.T = T; const [g, m] = tuft(); this.n = Math.floor(T.N / STEP); this.slots = [];
     for (let i = 0; i < 13; i++) { const im = new THREE.InstancedMesh(g, m, FULL); im.setColorAt(0, WHITE); im.receiveShadow = true; im.layers.set(4); im.chunk = -1; im.boundingSphere = new THREE.Sphere(); im.visible = false; scene.add(im); this.slots.push(im); }
   }
   // Ein Abschnitt entsteht in Häppchen (from bis to), sonst stockt das Bild beim Fahren

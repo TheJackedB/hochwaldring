@@ -16,8 +16,10 @@ export const TRACKS = [
     y: p => 20 + 4 * S(p) + 2 * S(3 * p + 1),
     pts: [[150, 0], [350, 0], [520, 0], [600, 10], [630, 60], [630, 200], [640, 260], [700, 290], [830, 290], [890, 320], [900, 380], [900, 520], [880, 580], [820, 600], [600, 600], [540, 580], [520, 520], [510, 420], [460, 380], [380, 380], [320, 410], [300, 480], [300, 640], [270, 700], [200, 720], [0, 720], [-60, 700], [-80, 640], [-80, 520], [-110, 460], [-180, 440], [-300, 440], [-360, 410], [-380, 350], [-380, 240], [-410, 180], [-480, 160], [-560, 150], [-600, 100], [-580, 30], [-500, 0], [-300, 0], [-100, 0]] },
 ];
+// Offene Welt: eigener Modus neben den Rundkursen, Aufbau in js/map.js und js/open.js
+export const WORLD = { id: 'welt', open: true, name: 'Hochland', text: 'Offene Welt mit Stadt, Bergen und Landstraßen', theme: 'welt', sun: [200, 24], env: .818, weather: ['dry', 'rain', 'snow'] };
 export const trackById = id => TRACKS.find(t => t.id === id) ?? TRACKS[0];
 export const cleanTrack = id => trackById(id).id;
 // Gewählte Strecke dieser Sitzung; außerhalb des Browsers der Hochwaldring
 let saved; try { saved = JSON.parse(globalThis.localStorage?.getItem('hochwald.set'))?.track; } catch { }
-export const TRACK = trackById(saved), NIGHT = !!TRACK.night;
+export const OPEN = saved === WORLD.id, TRACK = OPEN ? WORLD : trackById(saved), NIGHT = !!TRACK.night;
