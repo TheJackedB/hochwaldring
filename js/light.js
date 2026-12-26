@@ -75,10 +75,11 @@ export class Light {
     if (!this.envs[type]) { u.env.value = 1; const q = this.scene.environment; this.envs[type] = this.pm.fromScene(this.es, 0, 1, 5000).texture; u.env.value = 0; } this.scene.environment = this.envs[type]; this.scene.environmentIntensity = l.ov ? 1 : this.balance();
     this.fogC = l.ov ? a.over.clone() : a.skyL.clone().multiplyScalar(1.1).addScaledVector(a.sunC, .03); this.haze(true);
   }
-  // Himmelslicht samt Wolken messen (weiße waagerechte Fläche) und genau auf 1/RATIO der direkten Sonne stellen
-  balance() {
-    if (this.envK) return this.envK; const r = this.r, s = new THREE.Scene(), t = new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType }), c = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 9), m = new THREE.Mesh(new THREE.PlaneGeometry(4, 4).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xffffff })), b = new Float32Array(4), old = r.getRenderTarget(); s.environment = this.scene.environment; s.add(m); c.position.y = 5; c.lookAt(0, 0, 0); c.updateMatrixWorld();
-    r.setRenderTarget(t); r.render(s, c); r.readRenderTargetPixels(t, 0, 0, 1, 1, b); r.setRenderTarget(old); t.dispose(); m.geometry.dispose(); m.material.dispose(); const sky = lum(b) * Math.PI, sun = lum(this.air.T) * POWER; this.measured = { sun, sky }; return this.envK = sky > 0 ? Math.min(2, Math.max(.3, sun / RATIO / sky)) : 1;
+  // Himmelslicht samt Wolken (weiße waagerechte Fläche) und genau auf 1/RATIO der direkten Sonne stellen
+  balance() { return this.envK ||= TRACK.env ?? this.measure(); } // fester Wert je Strecke (js/tracks.js), Messen hält das Laden an
+  measure() {
+    const r = this.r, s = new THREE.Scene(), t = new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType }), c = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 9), m = new THREE.Mesh(new THREE.PlaneGeometry(4, 4).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xffffff })), b = new Float32Array(4), old = r.getRenderTarget(); s.environment = this.envs.dry; s.add(m); c.position.y = 5; c.lookAt(0, 0, 0); c.updateMatrixWorld();
+    r.setRenderTarget(t); r.render(s, c); r.readRenderTargetPixels(t, 0, 0, 1, 1, b); r.setRenderTarget(old); t.dispose(); m.geometry.dispose(); m.material.dispose(); const sky = lum(b) * Math.PI, sun = lum(this.air.T) * POWER; this.measured = { sun, sky }; return sky > 0 ? Math.min(2, Math.max(.3, sun / RATIO / sky)) : 1;
   }
   // Hinter Wolken wird das Sonnenlicht grau
   sunTint(k) { for (const L of [this.mid, this.car, this.far]) { const c = L.color, g = lum([c.r, c.g, c.b]); c.setRGB(c.r + (g - c.r) * k, c.g + (g - c.g) * k, c.b + (g - c.b) * k); } }
