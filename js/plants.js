@@ -29,7 +29,7 @@ export const KINDS = 4;
 export class Trees {
   constructor(renderer, scene, list) {
     const sp = sprays(), S = (o, k) => patch(new THREE.MeshStandardMaterial({ roughness: .92, side: THREE.DoubleSide, envMapIntensity: .55, ...o }), k), leafM = map => S({ map, vertexColors: true, alphaTest: .4 }, 'leaf'), B = bark(false), W = bark(true), wood = t => S({ ...t, side: THREE.FrontSide }, 'leafwood');
-    const beech = foliage(5, [104, 140, 54], 21, 2100), birch = foliage(8, [138, 158, 66], 14, 2300), spM = leafM(sp), bM = wood(B);
+    const beech = foliage(5, [104, 140, 54], 21, 2100), birch = foliage(8, [138, 158, 66], 14, 2300), spM = leafM(sp), bM = this.trunk = wood(B);
     this.k = [{ ...broad(31, 9, 3.3, 190), lm: leafM(beech), wm: bM }, { ...spruce(32, 12, 2.9), lm: spM, wm: bM }, { ...broad(33, 10.5, 2.5, 150, .9), lm: leafM(birch), wm: wood(W) }, { ...spruce(34, 14, 2.1), lm: spM, wm: bM }];
     this.list = list; this.grid = new Map(); this.at = null; this.cap = 260; const o = new THREE.Object3D(), tiles = {};
     for (const t of list) { const q = Math.floor(t.x / 60) + ',' + Math.floor(t.z / 60); if (!this.grid.has(q)) this.grid.set(q, []); this.grid.get(q).push(t); (tiles[Math.floor(t.x / 420) + ',' + Math.floor(t.z / 420) + ',' + t.k] ??= []).push(t); o.position.set(t.x, t.y, t.z); o.rotation.y = t.r; o.scale.set(t.s, t.s * t.h, t.s); o.updateMatrix(); t.m = o.matrix.clone(); }

@@ -8,6 +8,7 @@
 - `node test/features.cjs <ordner>` prüft Startplätze, Umsehen und Rückspiegel im Browser
 - `node test/hud.cjs <ordner>` prüft den Regler für die Anzeigengröße
 - `node test/audio.cjs [ordner]` misst Pegel und Übersteuerung je Wetter und legt auf Wunsch WAV-Dateien ab
+- `node test/ultra.cjs` prüft die Grafikstufe „Ultra“: Texturen, Shader, Wechsel der Stufen
 - `node test/update.cjs` prüft, dass Besucher mit altem Browser-Cache die neue Version bekommen
 - Nach jeder Änderung an `js/` oder `index.html`: `npm run version-stamp`, sonst mischen Browser alte und neue Dateien (`npm test` prüft das)
 
@@ -25,6 +26,9 @@ Test: `node test/online.cjs` (Anleitung im Dateikopf).
 | `js/ai.js` | Gegner |
 | `js/net.js` | Online-Verbindung, Lobby, Weiterleitung |
 | `js/world.js` | Landschaft, Strecke, Bauten, Licht je Wetter |
+| `js/ultra.js` | Nachbearbeitung der Stufe „Ultra“ (Umgebungsverdeckung, Leuchten, Sonnenstrahlen, Farben) |
+| `js/ultrafx.js` | Lichter, Funken, Fehlzündungen, glühende Bremsen, Laub |
+| `js/photo.js`, `textures/` | Fototexturen (CC0, Quellen in `textures/LICENSE.md`) |
 | `js/plants.js` | Bäume und Gras, nah als Modell, fern als Bild |
 | `js/carshape.js` | Form des BMW M2 |
 | `js/m2.js`, `js/carmodel.js` | Detailmodell für nahe Autos, einfaches Modell für ferne Autos und Spiegelungen |

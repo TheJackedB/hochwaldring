@@ -9,6 +9,9 @@ import { makeCar, ghostCar } from './carmodel.js';
 import { buildWorld, Effects } from './world.js';
 import { Sound } from './audio.js';
 import { SpeedBlur } from './speedfx.js';
+import { UltraPost } from './ultra.js';
+import { UltraFx } from './ultrafx.js';
+import { loadPhotos } from './photo.js';
 import { RearView } from './rearview.js';
 import { Net, cleanCode } from './net.js';
 const $ = id => document.getElementById(id), clamp = (v, a, b) => v < a ? a : v > b ? b : v, DT = 1 / 120;
@@ -25,10 +28,14 @@ catch (e) { $('load').textContent = 'Dein Browser stellt kein WebGL bereit. Bitt
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .82; renderer.shadowMap.enabled = true;
 const T = buildTrack(), scene = new THREE.Scene(), world = buildWorld(scene, renderer, T), fx = new Effects(scene), mirror = new Mirror(), cube = new CarCube(), precip = new Precip(scene), blur = new SpeedBlur(renderer), rear = new RearView(renderer), cam = new THREE.PerspectiveCamera(60, 1, .15, 4500), snd = new Sound(5);
 cam.layers.enable(1); cam.layers.enable(3); cam.layers.enable(4); renderer.shadowMap.autoUpdate = false; const wx = { type: 'dry', level: 0 };
-let pr = Math.min(devicePixelRatio, 2);
-const size = () => { renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }; addEventListener('resize', size); size();
+// Auflösung: „Ultra“ rechnet feiner als der Bildschirm, höchstens 9 Mio. Bildpunkte, damit der Grafikspeicher reicht
+let quality = 2; const basePr = () => quality > 2 ? Math.max(.75, Math.min(Math.max(devicePixelRatio, 1.6), 2, Math.sqrt(9e6 / (innerWidth * innerHeight)))) : Math.min(devicePixelRatio, 2);
+let pr = basePr();
+const size = () => { renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }; addEventListener('resize', () => { if (quality > 2) pr = basePr(); size(); }); size();
 
 const set = { mode: 'race', diff: '1', laps: '3', abs: true, tc: true, auto: true, steerAid: true, esp: true, blur: !matchMedia('(prefers-reduced-motion: reduce)').matches, color: 0, vol: 60, cam: 0, name: '', fill: true, mir: true, hud: 100, weather: 'dry', gfx: '2', ...store.get('set', {}) };
+// Einmalig: wer schon gespielt hat, bekommt die neue höchste Stufe
+if (!set.gfxV) { if (store.get('set', null)) set.gfx = '3'; set.gfxV = 1; store.set('set', set); }
 $('sw').innerHTML = COLORS.map((c, i) => `<label title="${c[2]}"><input type="radio" name="color" id="c-${i}" value="${i}" aria-label="${c[2]}"><i style="background:${c[0]}"></i></label>`).join('');
 // Anzeigengröße in Prozent. Der Regler endet dort, wo sich im aktuellen Fenster Anzeigen überdecken würden; die Karte nimmt den Platz, der neben Zeiten und Tacho bleibt
 const hudSize = () => {
@@ -40,8 +47,11 @@ for (const e of document.querySelectorAll('.hudsize')) e.addEventListener('input
 $('rev').innerHTML = '<i></i>'.repeat(16);
 const cars = [{ name: 'Du', me: true, view: makeCar(COLORS[0][0], COLORS[0][1], '1') }, ...RIVALS.map(r => ({ name: r[0], view: makeCar(r[1], r[2], r[3]) }))];
 for (const c of cars) { c.car = new Car(); scene.add(c.view.root); }
+const ufx = new UltraFx(scene, cars);
+// Grafikspeicher reicht nicht: eine Stufe tiefer neu starten
+$('gl').addEventListener('webglcontextlost', () => { if (quality < 3 || document.hidden) return; set.gfx = '2'; store.set('set', set); location.reload(); });
 const me = cars[0], ghost = ghostCar(); ghost.visible = false; scene.add(ghost);
-let state = 'menu', mode = 'race', active = cars, clock = 0, count = 0, lit = 0, msg = '', msgT = 0, laps = 3, best = null, rec = null, menuT = 0, quality = 2, net = null, race = null, overlay = false, sendT = 0;
+let state = 'menu', mode = 'race', active = cars, clock = 0, count = 0, lit = 0, msg = '', msgT = 0, laps = 3, best = null, rec = null, menuT = 0, net = null, race = null, overlay = false, sendT = 0;
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), paintCar = (c, a, b) => { c.col = a; c.view.paint.color.set(a); c.view.acc.color.set(b); };
 
 function put(c, s, lat, v = 0) { const p = T.at(s, lat); c.car.place(p.x, p.z, p.yaw, v); c.car.q = T.query(p.x, p.z); c.prev = null; c.marks = [0, 0, 0, 0]; }
@@ -51,7 +61,9 @@ function applyWeather(type) {
   wx.type = cleanWeather(type); if (wxDone !== wx.type) { wxDone = wx.type; speedProfile(T, WEATHER[wx.type].plan); world.setWeather(wx.type); cubeAll = true; best = store.get(bestKey(), null); const wet = wx.type !== 'dry'; for (const c of cars) for (const m of c.view.lampM) m.emissiveIntensity = wet ? 5 : 1.6; }
   for (const c of cars) c.car.grip = WEATHER[wx.type].grip;
 }
-let cubeAll = true, plantAll = true;
+let cubeAll = true, plantAll = true, ultra = null, tierDone = -1;
+// Grafikstufe anwenden: Schatten, Effekte, Auflösung und Nachbearbeitung
+function applyTier(q) { quality = q; if (tierDone === q) return; if (tierDone === 3) ultra?.release(); tierDone = q; cubeAll = plantAll = true; world.tier(q); ufx.tier(q > 2); if (q > 2) ultra ??= new UltraPost(renderer); pr = basePr(); size(); }
 function setup() {
   applyWeather(race ? race.weather : set.weather);
   if (race) return setupOnline();
@@ -197,7 +209,7 @@ function hud(dt) {
 function drawGhost() { const g = best?.g, t = clock - me.t0; ghost.visible = state !== 'menu' && mode === 'time' && !!g && me.lap > 0 && t / .1 < g.length - 1; if (!ghost.visible) return; const i = Math.floor(t / .1), f = t / .1 - i, a = g[i], b = g[i + 1]; ghost.position.set(a[0] + (b[0] - a[0]) * f, a[3] + (b[3] - a[3]) * f, a[1] + (b[1] - a[1]) * f); ghost.rotation.y = lerpA(a[2], b[2], f); }
 // ---------- Menü
 const form = $('menu'); for (const n of ['mode', 'diff', 'laps', 'color', 'weather', 'gfx']) { const e = [...form.elements].find(x => x.name === n && x.value === String(set[n])); if (e) e.checked = true; } for (const n of ['abs', 'tc', 'auto', 'steerAid', 'esp', 'blur', 'mir']) $(n).checked = set[n]; $('vol').value = set.vol; $('nm').value = set.name; $('fill').checked = set.fill;
-function sync() { const d = new FormData(form); set.mode = d.get('mode'); set.diff = d.get('diff'); set.laps = d.get('laps'); set.weather = cleanWeather(d.get('weather')); set.gfx = d.get('gfx') ?? '2'; quality = +set.gfx; if (state === 'menu' && !race) applyWeather(set.weather); set.color = +d.get('color') || 0; for (const n of ['abs', 'tc', 'auto', 'steerAid', 'esp', 'blur', 'mir']) set[n] = $(n).checked; set.vol = +$('vol').value; snd.vol = set.vol / 100; store.set('set', set); set.name = $('nm').value.trim(); set.fill = $('fill').checked; store.set('set', set); const on = set.mode === 'online'; $('raceopt').style.display = set.mode === 'race' || (on && net?.isHost) ? 'grid' : 'none'; $('timeopt').hidden = set.mode !== 'time'; $('wxopt').hidden = on && !net?.isHost; $('net').hidden = !on; $('start').hidden = on; $('timeopt').textContent = best ? `Deine Bestzeit: ${fmt(best.t)}${best.g ? '. Dein Geist fährt mit.' : ''}` : 'Fliegender Start. Deine beste Runde fährt danach als Geist mit.'; paintCar(me, ...COLORS[set.color]); }
+function sync() { const d = new FormData(form); set.mode = d.get('mode'); set.diff = d.get('diff'); set.laps = d.get('laps'); set.weather = cleanWeather(d.get('weather')); set.gfx = d.get('gfx') ?? '2'; applyTier(+set.gfx); if (state === 'menu' && !race) applyWeather(set.weather); set.color = +d.get('color') || 0; for (const n of ['abs', 'tc', 'auto', 'steerAid', 'esp', 'blur', 'mir']) set[n] = $(n).checked; set.vol = +$('vol').value; snd.vol = set.vol / 100; store.set('set', set); set.name = $('nm').value.trim(); set.fill = $('fill').checked; store.set('set', set); const on = set.mode === 'online'; $('raceopt').style.display = set.mode === 'race' || (on && net?.isHost) ? 'grid' : 'none'; $('timeopt').hidden = set.mode !== 'time'; $('wxopt').hidden = on && !net?.isHost; $('net').hidden = !on; $('start').hidden = on; $('timeopt').textContent = best ? `Deine Bestzeit: ${fmt(best.t)}${best.g ? '. Dein Geist fährt mit.' : ''}` : 'Fliegender Start. Deine beste Runde fährt danach als Geist mit.'; paintCar(me, ...COLORS[set.color]); }
 form.addEventListener('input', () => { const m = set.mode; sync(); if (m !== set.mode) { if (net) leaveNet(); setup(); } }); form.addEventListener('submit', e => { e.preventDefault(); if (set.mode !== 'online') begin(); else if (!net) cleanCode($('ncode').value) ? $('njoin').click() : $('nhost').click(); });
 const show = s => { state = s; $('phud').hidden = s === 'result'; hudSize(); $('menu').hidden = s !== 'menu'; $('hud').hidden = s === 'menu' || s === 'result'; $('pause').hidden = s !== 'pause' && s !== 'result'; };
 function begin() { sync(); setup(); world.lights.forEach(l => l.material.color.set(0x220505)); show('drive'); snd.start(); document.activeElement?.blur(); last = performance.now(); }
@@ -242,24 +254,28 @@ try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMe
 const gN = new THREE.Vector3(), gP = new THREE.Vector3(), dbs = new THREE.Vector2();
 // Zusatzbilder vor dem Hauptbild: Schatten einmal, Würfelkarte des Autos, Spiegelbild der Straße
 // Detailmodelle nur für die nächsten Autos im Hauptbild; Spiegelungen, Rückspiegel und Würfelkarte nehmen das einfache Modell
-function lod(eye) { const n = [1, 3, 4][quality], r = [9, 26, 45][quality], l = eye ? active.map(c => [c, c.view.root.position.distanceTo(eye)]).filter(e => e[1] < r).sort((a, b) => a[1] - b[1]).slice(0, n).map(e => e[0]) : []; for (const c of cars) c.view.setNear(l.includes(c)); }
+function lod(eye) { const n = [1, 3, 4, 6][quality], r = [9, 26, 45, 90][quality], l = eye ? active.map(c => [c, c.view.root.position.distanceTo(eye)]).filter(e => e[1] < r).sort((a, b) => a[1] - b[1]).slice(0, n).map(e => e[0]) : []; for (const c of cars) c.view.setNear(l.includes(c)); }
 function reflections() {
   const q = me.car.q, [x, y, z] = me.pos, own = me.view.root.visible; lod(null); world.plants(cam.position, q.s, quality, plantAll); plantAll = false; world.nearTrees(false); U.uCubeOn.value = quality > 1 ? 1 : 0; U.uMirOn.value = wx.type === 'rain' && quality > 0 ? 1 : 0;
-  if (quality > 1) { me.view.root.visible = false; cube.step(renderer, scene, x, y, z, cubeAll); cubeAll = false; me.view.root.visible = own; }
-  renderer.shadowMap.needsUpdate = true; // erst nach der Würfelkarte, sonst fehlt der eigene Schatten
-  if (U.uMirOn.value) { const a = T.at(q.s + (state === 'menu' ? 0 : 9)); gP.set(a.x, a.y + .01, a.z); gN.set(-q.grade * q.tx, 1, -q.grade * q.tz).normalize(); renderer.getDrawingBufferSize(dbs).multiplyScalar(quality > 1 ? .6 : .35).floor(); mirror.render(renderer, scene, cam, gP, gN, dbs.x, dbs.y); }
+  if (quality > 1) { me.view.root.visible = false; world.nearTrees(false); cube.step(renderer, scene, x, y, z, cubeAll ? 6 : quality > 2 ? 3 : 1); cubeAll = false; me.view.root.visible = own; }
+  world.farShadow(me.view.root.position); renderer.shadowMap.needsUpdate = true; // erst nach der Würfelkarte, sonst fehlt der eigene Schatten
+  if (U.uMirOn.value) { const a = T.at(q.s + (state === 'menu' ? 0 : 9)); gP.set(a.x, a.y + .01, a.z); gN.set(-q.grade * q.tx, 1, -q.grade * q.tz).normalize(); renderer.getDrawingBufferSize(dbs).multiplyScalar([0, .35, .6, 1][quality]).floor(); if (quality > 2) lod(cam.position); mirror.render(renderer, scene, cam, gP, gN, dbs.x, dbs.y); lod(null); }
 }
-let last = performance.now(), acc = 0, slow = 0, frames = 0;
+const GAIN = { dry: 1.14, rain: 1.5, snow: 1.25 };
+let last = performance.now(), acc = 0, slow = 0, frames = 0, lame = 0;
 function render(dt, f = 1) { for (const c of active) draw(c, f, state === 'pause' ? 0 : dt); drawGhost(); camera(dt); fx.update(state === 'pause' ? 0 : dt); if (state === 'drive') hud(dt); if (state === 'result' && (resT -= dt) < 0) { resT = .5; tableRes(); }
-  snd.update(me.car, active.slice(1).map(c => c.car), { x: cam.position.x, z: cam.position.z, rx: Math.cos(me.car.yaw), rz: -Math.sin(me.car.yaw) }, state === 'drive' || state === 'result', wx.type, wx.level, set.cam === 2); U.uTime.value = performance.now() / 1000 % 1000; U.uLevel.value = waterLevel(wx.type, state === 'menu' ? 70 : clock); precip.update(state === 'pause' ? 0 : dt, cam, wx.type); reflections();
+  snd.update(me.car, active.slice(1).map(c => c.car), { x: cam.position.x, z: cam.position.z, rx: Math.cos(me.car.yaw), rz: -Math.sin(me.car.yaw) }, state === 'drive' || state === 'result', wx.type, wx.level, set.cam === 2); U.uTime.value = performance.now() / 1000 % 1000; U.uLevel.value = waterLevel(wx.type, state === 'menu' ? 70 : clock); precip.update(state === 'pause' ? 0 : dt, cam, wx.type); ufx.update(state === 'pause' ? 0 : dt, cam, active, wx.type, renderer.domElement.height); reflections();
   const mirOn = set.mir && (state === 'drive' || state === 'pause'); $('mirror').hidden = !mirOn; if (mirOn) rear.update(scene, me, quality); lod(cam.position); world.nearTrees(true);
-  if (quality === 0 && !set.blur) renderer.render(scene, cam); else blur.render(scene, cam, set.blur && running() ? clamp((me.car.speed - 17) / 60, 0, 1) * .15 : 0, wx.type === 'rain' && set.cam === 2 && state !== 'menu' ? 1 : 0, U.uTime.value);
-  if (mirOn) rear.show($('mirror')); }
+  const amount = set.blur && running() ? clamp((me.car.speed - 17) / 60, 0, 1) * .15 : 0, drops = wx.type === 'rain' && set.cam === 2 && state !== 'menu' ? 1 : 0;
+  if (quality > 2) ultra.render(scene, cam, { amount, drops, time: U.uTime.value, sunDir, sunK: wx.type === 'dry' ? 1 : 0, focus: state === 'menu' ? cam.position.distanceTo(me.view.root.position) : 0, wet: wx.type === 'rain' ? 1 : 0, gain: GAIN[wx.type] });
+  else if (quality === 0 && !set.blur) renderer.render(scene, cam); else blur.render(scene, cam, amount, drops, U.uTime.value);
+  if (mirOn) { const e = renderer.toneMappingExposure; if (quality > 2) renderer.toneMappingExposure = e * GAIN[wx.type]; rear.show($('mirror')); renderer.toneMappingExposure = e; } }
 function frame(now) {
   requestAnimationFrame(frame); if (window.__test) return; const raw = (now - last) / 1000, dt = clamp(raw, 0, .1); last = now;
   if (running()) advance(dt);
   render(dt, clamp(acc / DT, 0, 1));
-  if (state === 'drive' && raw < .2) { slow += raw; if (++frames === 90) { const a = slow / 90; if (a > 1 / 42) { if (pr > 1) { pr = Math.max(1, pr * .8); size(); } else if (quality > 0) quality--; else if (pr > .7) { pr *= .85; size(); } } slow = frames = 0; } } // schwache GPUs: erst Auflösung, dann Spiegelungen senken
+  if (state === 'drive' && raw < .2) { slow += raw; if (++frames === 90) { const a = slow / 90; if (quality > 2) { if (a > 1 / 24 && ++lame === 2) say('Ultra ruckelt? „Hoch“ läuft flüssiger', 5); } else if (a > 1 / 42) { if (pr > 1) { pr = Math.max(1, pr * .8); size(); } else if (quality > 0) { const p = pr; applyTier(quality - 1); pr = p; size(); } else if (pr > .7) { pr *= .85; size(); } } slow = frames = 0; } } // schwache GPUs: erst Auflösung, dann Spiegelungen senken
 }
-setup(); show('menu'); lobbyUi(); $('load').remove(); invite(); window.__game = { tick, render, cars, T, begin, put, wx, applyWeather, quality: q => { quality = q; }, get net() { return net; }, get active() { return active; }, get state() { return state; }, get clock() { return clock; }, set, renderer, keys, look, cam, lod: (c, s) => { lod(c.position); world.nearTrees(true); if (s != null) { world.plants(c.position, s, quality, true); } } };
+const photos = loadPhotos(renderer, world.photo).catch(() => { });
+setup(); show('menu'); lobbyUi(); $('load').remove(); invite(); window.__game = { tick, render, cars, T, begin, put, wx, applyWeather, ultra: () => ultra, ufx, photos, quality: applyTier, get net() { return net; }, get active() { return active; }, get state() { return state; }, get clock() { return clock; }, set, renderer, keys, look, cam, lod: (c, s) => { lod(c.position); world.nearTrees(true); if (s != null) { world.plants(c.position, s, quality, true); } } };
 requestAnimationFrame(frame);
