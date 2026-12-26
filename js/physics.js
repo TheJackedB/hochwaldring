@@ -5,10 +5,10 @@
 export const G = 9.81, RHO = 1.2;
 export const SPEC = {
   m: 1300, Iz: 1950, a: 1.40, b: 1.30, h: 0.44, half: 0.83, R: 0.33, Iw: 1.6, Ie: 0.12,
-  mu: 1.62, muRear: 1.05, loadSens: 0.055, kp: 0.095, apF: 0.125, apR: 0.108, C: 1.42,
-  cda: 1.2, cla: 3.1, aeroFront: 0.45, rollFront: 0.53,
+  mu: 1.62, muRear: 1.12, loadSens: 0.055, kp: 0.095, apF: 0.125, apR: 0.108, C: 1.34,
+  cda: 1.2, cla: 3.1, aeroFront: 0.42, rollFront: 0.53,
   gears: [3.1, 2.3, 1.8, 1.46, 1.22, 1.03], final: 3.4, idle: 1100, redline: 8000,
-  brake: 9600, bias: 0.58, len: 4.6, wid: 1.95,
+  brake: 9600, bias: 0.64, len: 4.6, wid: 1.95,
 };
 const TORQUE = [[0, 250], [1000, 300], [3000, 450], [5000, 560], [6500, 575], [7500, 540], [8000, 490], [8300, 0], [20000, 0]];
 export function engineTorque(rpm) {
@@ -23,7 +23,7 @@ const RPM = 60 / (2 * Math.PI);
 
 export class Car {
   constructor(opts = {}) {
-    this.abs = true; this.tc = true; this.auto = true; this.steerAid = true; this.power = 1; this.grip = 1;
+    this.abs = true; this.tc = true; this.esp = true; this.espOn = 0; this.auto = true; this.steerAid = true; this.power = 1; this.grip = 1;
     Object.assign(this, opts);
     this.B = Math.tan(Math.PI / 2 / SPEC.C);
     this.w = [0, 1, 2, 3].map(i => ({
@@ -47,7 +47,7 @@ export class Car {
   steerLimit(v) {
     const vv = Math.max(v * v, 20), mu = SPEC.mu * this.grip;
     const ay = mu * G + mu * 0.5 * RHO * SPEC.cla * vv / SPEC.m;
-    return clamp((SPEC.a + SPEC.b) * ay / vv + 0.05, 0.05, 0.55);
+    return clamp((SPEC.a + SPEC.b) * ay / vv + 0.03, 0.04, 0.55);
   }
   shift(d) {
     let g = this.gear + d;
@@ -103,6 +103,13 @@ export class Car {
     if (this.shiftT > 0) Te = 0;
     const lock = clamp((W[2].om - W[3].om) * 90, -650, 650);
     const Ie = slipClutch ? 0 : S.Ie * ratio * ratio / 2;
+    // ESP: weicht die Gierrate vom Lenkwunsch ab oder schwimmt das Heck, bremst ein einzelnes Vorderrad dagegen
+    let yawBrake = 0; this.espOn = 0;
+    if (this.esp && u > 7) {
+      const lim = S.mu * this.grip * (G + q * S.cla / S.m) / u, want = clamp(u * steer / (L + 0.0016 * u * u), -lim, lim), e = this.r - want, beta = Math.atan2(v, u);
+      const over = Math.sign(this.r) * e > 0.06 ? e - Math.sign(e) * 0.06 : 0, slide = Math.abs(beta) > 0.06 ? -(beta - Math.sign(beta) * 0.06) : 0;
+      yawBrake = clamp(over * 9000 + slide * 16000, -2600, 2600); this.espOn = Math.abs(yawBrake) / 2600; Te *= 1 - 0.8 * this.espOn;
+    }
     // Räder
     const cs = Math.cos(steer), sn = Math.sin(steer), front = brake * S.brake * S.bias / 2, rear = brake * S.brake * (1 - S.bias) / 2;
     let Fx = 0, Fy = 0, Mz = 0;
@@ -124,7 +131,8 @@ export class Car {
       I += dt * Ft / S.kp * S.R * S.R / den;
       w.om += dt * T / I;
       let Tb = isF ? front : rear;
-      if (this.abs && Math.abs(vl) > 2) Tb *= clamp(1 - (-w.k * Math.sign(vl) - 0.085) * 12, 0.05, 1);
+      if (this.abs && Math.abs(vl) > 2) Tb *= clamp(1 - (-w.k * Math.sign(vl) - 0.085) * 12, 0.05, 1) * (isF ? 1 : clamp(1.25 - Math.abs(ny) * 0.9, 0.12, 1));
+      if (i === 1 && yawBrake > 0) Tb += yawBrake; if (i === 0 && yawBrake < 0) Tb -= yawBrake; // rechts bremsen dreht nach rechts
       if (hand && !isF) Tb = 4500;
       const dw = Tb * dt / I; w.om = Math.abs(w.om) <= dw ? 0 : w.om - Math.sign(w.om) * dw;
       w.rot += w.om * dt;
@@ -162,7 +170,7 @@ export function applyTrack(car, track, dt) {
   for (const w of car.w) {
     const d = Math.abs(q.lat + w.x * fl + w.y * ll), e = track.half;
     w.surf = d < e ? 0 : d < e + 1.1 ? 1 : 2;
-    if (w.surf === 2) { w.mu = 0.5; w.drag = 0.09; off++; } else { w.mu = w.surf ? 0.94 : 1; w.drag = 0.012; }
+    if (w.surf === 2) { w.mu = 0.62; w.drag = 0.08; off++; } else { w.mu = w.surf ? 0.94 : 1; w.drag = 0.012; }
   }
   car.off = off;
   car.hit *= 0.9;
@@ -200,7 +208,8 @@ export function collide(A, B) {
   if (vn >= 0) return 0;
   const ca = raz * nx - rax * nz, cb = rbz * nx - rbx * nz;
   const j = -1.15 * vn / (2 / SPEC.m + (ca * ca + cb * cb) / SPEC.Iz);
-  A.impulse(rax, raz, -nx * j, -nz * j); B.impulse(rbx, rbz, nx * j, nz * j);
+  const ra = A.r, rb = B.r; A.impulse(rax, raz, -nx * j, -nz * j); B.impulse(rbx, rbz, nx * j, nz * j);
+  A.r = ra + (A.r - ra) * 0.45; B.r = rb + (B.r - rb) * 0.45; // Rempler sollen nicht sofort drehen
   A.hit = Math.max(A.hit, -vn); B.hit = Math.max(B.hit, -vn);
   return -vn;
 }

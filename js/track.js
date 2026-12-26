@@ -1,7 +1,7 @@
 // Strecke: Mittellinie aus Kontrollpunkten, Höhenprofil, Ideallinie und Tempoprofil.
 import { SPEC, G, RHO } from './physics.js';
-const PTS = [[150, 0], [400, 0], [520, 35], [560, 140], [490, 225], [360, 245], [255, 310], [275, 420], [400, 470], [560, 500], [640, 610], [590, 740], [440, 780],
-  [280, 720], [160, 590], [95, 480], [15, 480], [-15, 580], [-50, 720], [-120, 790], [-190, 730], [-200, 620], [-270, 570], [-340, 560], [-350, 470], [-250, 390], [-300, 285], [-470, 270], [-575, 180], [-545, 45], [-400, 0], [-150, 0]];
+const PTS = [[150, 0], [420, 0], [690, 0], [860, 40], [900, 170], [800, 240], [660, 235], [560, 240], [525, 285], [560, 330], [660, 345], [780, 380], [860, 470], [950, 560], [1040, 680], [1030, 850], [900, 960], [720, 960], [600, 870], [520, 740], [400, 680], [290, 750], [280, 900], [340, 1060], [270, 1200], [90, 1250],
+  [-90, 1200], [-150, 1060], [-90, 920], [20, 800], [10, 670], [-110, 600], [-250, 650], [-330, 790], [-420, 950], [-580, 1010], [-740, 930], [-780, 760], [-690, 650], [-620, 610], [-600, 540], [-540, 490], [-530, 420], [-600, 360], [-720, 320], [-850, 220], [-850, 70], [-720, 0], [-450, 0], [-150, 0]];
 const mod = (a, n) => ((a % n) + n) % n;
 export function buildTrack() {
   // Catmull-Rom (zentripetal genug durch gleichmäßige Punkte), dann gleichmäßig abtasten und glätten
@@ -25,7 +25,7 @@ export function buildTrack() {
     const a = mod(i - 1, N), b = (i + 1) % N, dx = x[b] - x[a], dz = z[b] - z[a], l = Math.hypot(dx, dz);
     tx[i] = dx / l; tz[i] = dz / l;
     const p = i / N * 2 * Math.PI;
-    y[i] = 22 + 11 * Math.sin(p - 0.5) + 6 * Math.sin(2 * p + 1.1) + 2.6 * Math.sin(5 * p + 0.4);
+    y[i] = 30 + 15 * Math.sin(p - 0.5) + 9 * Math.sin(2 * p + 1.1) + 4.5 * Math.sin(5 * p + 0.4);
   }
   for (let i = 0; i < N; i++) { const a = mod(i - 3, N), b = (i + 3) % N; k[i] = Math.asin(tx[b] * tz[a] - tz[b] * tx[a]) / (6 * ds); }
   // Auslauf bis zur Leitplanke; innen an engen Kurven schmaler, damit sich nichts überschneidet

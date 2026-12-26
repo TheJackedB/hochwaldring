@@ -3,7 +3,7 @@
 3D-Rennsimulation im Browser (Three.js, kein Build-Schritt).
 
 - `npm start` startet einen lokalen Server auf http://localhost:5173
-- `npm test` prüft Fahrphysik, Strecke und KI ohne Browser
+- `npm test` prüft Fahrphysik, Fahrstabilität, Strecke und KI ohne Browser
 - `node test/keyboard.cjs` und `node test/browser.cjs <ordner>` testen im Browser (Playwright, Server muss laufen)
 
 ## Online-Rennen
@@ -20,4 +20,5 @@ Test: `node test/online.cjs` (Anleitung im Dateikopf).
 | `js/ai.js` | Gegner |
 | `js/net.js` | Online-Verbindung, Lobby, Weiterleitung |
 | `js/world.js`, `js/carmodel.js` | Landschaft und Automodell |
+| `js/speedfx.js` | Radiale Bewegungsunschärfe |
 | `js/main.js` | Eingabe, Rennablauf, Kamera, HUD; Gegnertempo in `PACE` |

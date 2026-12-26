@@ -1,6 +1,6 @@
 // Online-Rennen: Sternnetz über WebRTC. Der Gastgeber verwaltet Lobby und Start,
 // leitet Fahrzeugdaten weiter und rechnet die KI. PeerJS vermittelt nur den Verbindungsaufbau.
-const PREFIX = 'hochwaldring-v1-', ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', MAX = 6, SILENT = 12000;
+const PREFIX = 'hochwaldring-v2-', ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', MAX = 6, SILENT = 12000;
 let lib; const load = () => lib ??= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/peerjs.min.js'; s.onload = () => ok(window.Peer); s.onerror = () => { lib = null; no(new Error('lib')); }; document.head.append(s); });
 const cleanName = n => String(n ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 14) || 'Gast', cleanCol = c => Math.min(5, Math.max(0, c | 0));
 const okState = a => Array.isArray(a) && a.length === 21 && a.every(Number.isFinite);

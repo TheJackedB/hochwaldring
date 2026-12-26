@@ -31,7 +31,7 @@ export function buildWorld(scene, renderer, T) {
     }` });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(3500, 32, 20), skyM); sky.renderOrder = -1; sky.frustumCulled = false;
   const es = new THREE.Scene(); es.add(sky); const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(es, 0, 1, 5000).texture; scene.environmentIntensity = .55; scene.add(sky);
-  scene.fog = new THREE.Fog(0xb4c5cc, 350, 2300);
+  scene.fog = new THREE.Fog(0xb4c5cc, 350, 2600);
   const sun = new THREE.DirectionalLight(0xffe3bd, 3.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 10, far: 420 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; scene.add(sun, sun.target);
   scene.add(new THREE.HemisphereLight(0xbfd6ea, 0x4c5a36, .7));
 
@@ -45,7 +45,7 @@ export function buildWorld(scene, renderer, T) {
   };
   const S = o => new THREE.MeshStandardMaterial({ roughness: .95, metalness: 0, side: THREE.DoubleSide, ...o });
   const lats = Array.from({ length: 17 }, (_, j) => half - j * half / 8);
-  ribbon(lats.map(l => () => [l, 0]), (i, j, lat) => { const d = lat - T.line[i], rub = Math.exp(-(d * d) / 3.2) * .32, v = .93 - rub + (noise(i * .05, lat) - .5) * .1; return [v, v, v * 1.015]; }, S({ map: grain([92, 93, 97], 60, 26000), vertexColors: true, roughness: .82 }));
+  ribbon(lats.map(l => () => [l, 0]), (i, j, lat) => { const d = lat - T.line[i], rub = Math.exp(-(d * d) / 3.2) * .32, v = .93 - rub + (noise(i * .05, lat) - .5) * .1 - (i % 9 === 0 ? .16 : 0) - (hash(Math.floor(i / 14), 3) > .72 ? .1 : 0); return [v, v, v * 1.015]; }, S({ map: grain([92, 93, 97], 60, 26000), vertexColors: true, roughness: .82 }));
   for (const s of [1, -1]) ribbon([() => [s * (half - .1), .012], () => [s * (half - .28), .012]], null, S({ color: 0xe9e9e4, roughness: .7 }));
   // Curbs nur an Kurven
   const kerb = (s) => { const pos = [], col = [], idx = []; for (let i = 0; i < N; i++) { let m = 0; for (let j = -12; j <= 12; j += 3) m = Math.max(m, Math.abs(T.k[mod(i + j, N)])); if (m < .007) continue; const n = (i + 1) % N, c = Math.floor(i / 1) % 2 ? [.72, .035, .03] : [.86, .86, .83], b = pos.length / 3; for (const q of [i, n]) for (const [l, y] of [[half - .02, .015], [half + .55, .075], [half + 1.1, .03]]) { pos.push(...P(q, s * l, y)); col.push(...c); } for (const a of [0, 1]) idx.push(b + a, b + a + 3, b + a + 1, b + a + 3, b + a + 4, b + a + 1); }
@@ -62,7 +62,7 @@ export function buildWorld(scene, renderer, T) {
   const post = box(.1, 1, .14); for (let i = 0; i < N; i += 2) { put(post, i, T.wallL[i] + .3, .45, 0x777a7c); put(post, i, -T.wallR[i] - .3, .45, 0x777a7c); }
 
   // Gelände
-  const CX = 40, CZ = 390, SZ = 3000, SEG = 250, near = []; for (let i = 0; i < N; i += 4) near.push(i);
+  const CX = 95, CZ = 620, SZ = 4300, SEG = 320, near = []; for (let i = 0; i < N; i += 6) near.push(i);
   const land = (x, z) => { let bd = 1e12, bi = 0, sw = 0, sh = 0; for (const i of near) { const d = (T.x[i] - x) ** 2 + (T.z[i] - z) ** 2; if (d < bd) { bd = d; bi = i; } const w = 1 / (d + 200) ** 2; sw += w; sh += w * T.y[i]; } const d = Math.sqrt(bd), base = sh / sw, hill = (fbm(x * .0035 + 9, z * .0035) - .4) * 130 * ss(70, 800, d) + (fbm(x * .02, z * .02) - .4) * 7 + ss(500, 1500, d) * 70; return [(T.y[bi] - 1) * (1 - ss(34, 85, d)) + (base + hill) * ss(34, 85, d), d]; };
   const tg = new THREE.PlaneGeometry(SZ, SZ, SEG, SEG).rotateX(-Math.PI / 2).translate(CX, 0, CZ), tp = tg.attributes.position, tc = []; const H = new Float32Array(tp.count);
   for (let i = 0; i < tp.count; i++) { const x = tp.getX(i), z = tp.getZ(i), [h] = land(x, z); tp.setY(i, h); H[i] = h; tc.push(...gCol(x, z)); tg.attributes.uv.setXY(i, x / 6, z / 6); }
@@ -75,7 +75,9 @@ export function buildWorld(scene, renderer, T) {
     else for (const [x, y, z, r, c] of [[0, 4.6, 0, 2.5, 0x5f7f33], [1.3, 3.9, .8, 1.7, 0x54742e], [-1.2, 4.1, -.7, 1.8, 0x6d8b38], [.2, 6.2, -.3, 1.7, 0x78963f]]) { const g = new THREE.IcosahedronGeometry(r, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = .86 + noise(p.getX(i) * 2 + 20, p.getY(i) * 2 + p.getZ(i) + 20) * .32; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * .92, p.getZ(i) * k); } g.computeVertexNormals(); b.add(g, m.makeTranslation(x, y, z), c); }
     return b.geo(); };
   const tiles = {}; let tries = 0, count = 0;
-  while (count < 5200 && tries++ < 40000) { const x = CX + (R() - .5) * 2300, z = CZ + (R() - .5) * 2000, f = fbm(x * .006 + 3, z * .006), nearD = land.near?.(x, z); if (f < .42 && R() > .06) continue; const [h, d] = land(x, z); if (d < 27 || (d > 260 && R() > .55)) continue; if (Math.abs(z) < 75 && x > -230 && x < 330) continue; const k = fbm(x * .004 + 40, z * .004) + R() * .25 > .5 ? 1 : 0, key = Math.floor(x / 260) + ',' + Math.floor(z / 260) + ',' + k; (tiles[key] ??= []).push([x, h - .3, z]); count++; }
+  while (count < 6500 && tries++ < 60000) { const x = CX + (R() - .5) * 2900, z = CZ + (R() - .5) * 2300, f = fbm(x * .006 + 3, z * .006),  _ = 0; if (f < .42 && R() > .06) continue; const [h, d] = land(x, z); if (d < 27 || (d > 260 && R() > .55)) continue; if (Math.abs(z) < 75 && x > -230 && x < 360) continue; const k = fbm(x * .004 + 40, z * .004) + R() * .25 > .5 ? 1 : 0, key = Math.floor(x / 260) + ',' + Math.floor(z / 260) + ',' + k; (tiles[key] ??= []).push([x, h - .3, z]); count++; }
+  // Waldkante dicht an der Leitplanke: nahe Objekte machen das Tempo sichtbar
+  for (let i = 0; i < N; i += 2) for (const s of [1, -1]) { if (fbm(i * .011 + s * 7, 5) < .36 || i < 200 || i > N - 150 || R() > .62) continue; const lat = s * ((s > 0 ? T.wallL : T.wallR)[i] + 4 + R() ** 1.6 * 24), [x, , z] = P(i, lat), [h, d] = land(x, z); if (d < T.half + 7) continue; const k = R() > .4 ? 1 : 0; (tiles[Math.floor(x / 260) + ',' + Math.floor(z / 260) + ',' + k] ??= []).push([x, h - .3, z]); }
   const tm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }), geos = [treeGeo(0), treeGeo(1)], o = new THREE.Object3D(), tint = new THREE.Color();
   for (const key in tiles) { const l = tiles[key], im = new THREE.InstancedMesh(geos[+key.at(-1)], tm, l.length); l.forEach((p, i) => { o.position.set(...p); o.rotation.y = R() * 6.3; const s = .8 + R() * .75; o.scale.set(s, s * (.9 + R() * .35), s); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, tint.setHSL(.1 + R() * .06, .25, .78 + R() * .2)); }); im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); }
 
@@ -90,6 +92,13 @@ export function buildWorld(scene, renderer, T) {
   const ads = [['KOLBENWERK', '#c9201a', '#fff'], ['Nordlicht Reifen', '#f2f2ee', '#14181c'], ['VIERTAKT', '#17508f', '#fff'], ['Schmidt & Öl', '#f3c417', '#14181c'], ['APEX Bremsen', '#1d1f22', '#fff']].map(([t, b, f]) => new THREE.MeshStandardMaterial({ roughness: .6, map: canvas(1024, 128, g => { g.fillStyle = b; g.fillRect(0, 0, 1024, 128); g.fillStyle = f; g.font = '800 84px Saira, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 512, 69); }) }));
   const ad = (i, lat, k) => { i = mod(i, N); const m = new THREE.Mesh(new THREE.PlaneGeometry(8, 1), ads[k % 5]), s = Math.sign(lat); m.position.set(...P(i, lat, 1.5)); m.rotation.y = Math.atan2(T.tx[i], T.tz[i]) - s * Math.PI / 2; m.rotation.order = 'YXZ'; const n = (i + 2) % N, a = mod(i - 2, N); m.rotation.z = s * Math.atan2(T.y[n] - T.y[a], 4 * T.ds); scene.add(m); };
   let k = 0; for (let i = -60; i < 95; i += 5) ad(i, T.wallL[mod(i, N)] + .15, k++); for (const b of T.brakeZones) for (let j = 0; j < 4; j++) { const i = mod(b + 10 + j * 5, N), s = -Math.sign(T.k[mod(b + 25, N)]) || 1; ad(i, s * ((s > 0 ? T.wallL : T.wallR)[i] + .3), k + 0); if (j === 3) k++; }
+
+  // Begrenzungspfosten, Laternen und Brücken: gleichmäßig vorbeiziehende Marken
+  for (let i = 100; i < N - 80; i += 7) for (const s of [1, -1]) { const lat = s * (half + 2.1); put(box(.12, .8, .12), i, lat, .4, 0xf2f2ee); put(box(.13, .16, .13), i, lat, .66, 0xc9201a); }
+  for (let i = 110; i < N - 110; i += 26) { const s = Math.floor(i / 260) % 2 ? 1 : -1, w = (s > 0 ? T.wallL : T.wallR)[i]; put(box(.2, 8, .2), i, s * (w + 1), 4, 0x5a6066); put(box(2.6, .14, .3), i, s * (w - .2), 8, 0x5a6066); }
+  T.bridges = []; const bm = [0, 1, 2].map(j => ads[j].clone());
+  for (let g = 1; g <= 6; g++) { let i = Math.round(N * g / 7), b = i; for (let j = -60; j < 60; j++) if (Math.abs(T.k[mod(i + j, N)]) < Math.abs(T.k[mod(b, N)])) b = mod(i + j, N); const wl = T.wallL[b] + 1.6, wr = T.wallR[b] + 1.6, mid = (wl - wr) / 2; put(box(wl + wr, 1.7, 3), b, mid, 7, g % 2 ? 0xb8251e : 0xe8e8e4); put(box(wl + wr, .9, .12), b, mid, 8.3, 0x3a3e42); for (const l of [wl, -wr]) put(box(1, 9, 3), b, l, 2.6, 0x8d9296);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(12, 1.5), bm[g % 3]), p = P(b, 0, 7); m.position.set(p[0] - T.tx[b] * 1.53, p[1], p[2] - T.tz[b] * 1.53); m.rotation.y = Math.atan2(-T.tx[b], -T.tz[b]); scene.add(m); T.bridges.push(b); }
 
   // Start/Ziel: Brücke, Boxengebäude rechts, Tribüne links
   const chk = new THREE.Mesh(new THREE.PlaneGeometry(1.6, half * 2 - .6).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ roughness: .8, map: canvas(32, 256, g => { for (let a = 0; a < 2; a++) for (let b = 0; b < 16; b++) { g.fillStyle = (a + b) % 2 ? '#181818' : '#efefea'; g.fillRect(a * 16, b * 16, 16, 16); } }) })); chk.position.set(...P(0, 0, .02)); chk.rotation.y = Math.atan2(T.tx[0], T.tz[0]) - Math.PI / 2; chk.receiveShadow = true; scene.add(chk);
@@ -112,7 +121,7 @@ export class Effects {
     g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); g.setAttribute('alpha', new THREE.BufferAttribute(this.a, 1)); const idx = []; for (let i = 0; i < n; i++) idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3); g.setIndex(idx);
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: 'attribute float alpha;varying float a;void main(){a=alpha;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying float a;void main(){gl_FragColor=vec4(.02,.02,.022,a);}' })); m.frustumCulled = false; scene.add(m);
     const k = this.k = 260; this.j = 0; this.sp = new Float32Array(k * 3); this.sd = new Float32Array(k * 3); this.sv = Array.from({ length: k }, () => [0, 0, 0]); const q = this.q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(this.sp, 3)); q.setAttribute('d', new THREE.BufferAttribute(this.sd, 3));
-    const s = new THREE.Points(q, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'attribute vec3 d;varying vec2 v;void main(){v=d.yz;vec4 p=modelViewMatrix*vec4(position,1.);v.x*=smoothstep(2.,8.,-p.z);gl_Position=projectionMatrix*p;gl_PointSize=d.x*700./max(1.,-p.z);}', fragmentShader: 'varying vec2 v;void main(){float r=length(gl_PointCoord-.5)*2.;if(v.x<=0.)discard;vec3 c=mix(vec3(.86,.88,.9),vec3(.42,.36,.22),v.y);gl_FragColor=vec4(c,v.x*pow(max(0.,1.-r*r),2.)*.8);}' })); s.frustumCulled = false; scene.add(s);
+    const s = new THREE.Points(q, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'attribute vec3 d;varying vec2 v;void main(){v=d.yz;vec4 p=modelViewMatrix*vec4(position,1.);v.x*=smoothstep(2.,8.,-p.z);gl_Position=projectionMatrix*p;gl_PointSize=d.x*700./max(1.,-p.z);}', fragmentShader: 'varying vec2 v;void main(){float r=length(gl_PointCoord-.5)*2.;if(v.x<=0.)discard;vec3 c=mix(vec3(.7,.73,.76),vec3(.15,.11,.04),v.y);gl_FragColor=vec4(c,v.x*pow(max(0.,1.-r*r),2.)*.8);}' })); s.frustumCulled = false; scene.add(s);
   }
   mark(last, x, y, z, nx, nz, a) {
     const L = [x + nx * .14, y, z + nz * .14, x - nx * .14, y, z - nz * .14];

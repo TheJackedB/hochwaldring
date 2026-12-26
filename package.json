@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node test/sim.mjs",
+    "test": "node test/sim.mjs && node test/stability.mjs",
     "start": "node serve.mjs"
   },
   "keywords": [],

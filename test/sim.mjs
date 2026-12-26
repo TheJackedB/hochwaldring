@@ -15,7 +15,7 @@ ok(near > 50, 'Abstand Streckenteile ' + near.toFixed(0) + ' m');
 function sim(paces, laps) {
   const cars = paces.map((p, i) => { const car = new Car(), a = T.at(-10 - i * 9, i % 2 ? 3 : -3); car.place(a.x, a.z, a.yaw); car.q = T.query(car.x, car.z); return { car, prog: car.q.s - T.L, laps: [], last: 0, offT: 0, hits: 0, resets: 0, d: new Driver(car, T, p, i) }; });
   const dt = 1 / 120; let t = 0;
-  while (t < laps * 130 && cars.some(c => c.laps.length <= laps)) { t += dt;
+  while (t < laps * 200 && cars.some(c => c.laps.length <= laps)) { t += dt;
     const inp = cars.map(c => c.d.control(dt, c, cars));
     cars.forEach((c, i) => { c.car.step(dt, inp[i]); const s = c.car.q.s; c.car.q = applyTrack(c.car, T, dt); let d = c.car.q.s - s; if (d < -T.L / 2) d += T.L; if (d > T.L / 2) d -= T.L; c.prog += d; if (c.car.off > 2) c.offT += dt; if (c.d.stuck > 4) { c.resets++; c.d.stuck = -5; }
       if (c.prog > c.laps.length * T.L) { c.laps.push(t); } });
@@ -25,5 +25,5 @@ function sim(paces, laps) {
 for (const p of [.86, .93, .98, 1.02]) { const [r] = sim([p], 2); ok(r.laps.length === 3 && r.off < 1, 'Solo ' + JSON.stringify(r)); }
 const t1 = performance.now(), race = sim([1, .99, .98, .97, .96, .95].reverse(), 3); race.forEach(r => ok(r.laps.length === 4 && !r.resets, 'Rennen ' + JSON.stringify(r))); console.log('Rennen gerechnet in', performance.now() - t1 | 0, 'ms');
 if (process.argv[2]) { const pt = (o) => Array.from({ length: T.N }, (_, i) => `${T.x[i] + T.tz[i] * o(i)},${900 - T.z[i] + T.tx[i] * o(i)}`).join(' ');
-  fs.writeFileSync(process.argv[2], `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-700 50 1450 950"><rect x="-700" y="50" width="1450" height="950" fill="#fff"/><g fill="none"><polygon points="${pt(() => 0)}" stroke="#bbb" stroke-width="13"/><polygon points="${pt(i => T.wallL[i])}" stroke="#090"/><polygon points="${pt(i => -T.wallR[i])}" stroke="#00c"/><polygon points="${pt(i => T.line[i])}" stroke="red" stroke-width="2"/></g></svg>`); }
+  fs.writeFileSync(process.argv[2], `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-950 -420 2100 1370"><rect x="-950" y="-420" width="2100" height="1370" fill="#fff"/><g fill="none"><polygon points="${pt(() => 0)}" stroke="#bbb" stroke-width="13"/><polygon points="${pt(i => T.wallL[i])}" stroke="#090"/><polygon points="${pt(i => -T.wallR[i])}" stroke="#00c"/><polygon points="${pt(i => T.line[i])}" stroke="red" stroke-width="2"/></g></svg>`); }
 process.exit(bad ? 1 : 0);
