@@ -2,7 +2,7 @@
 // Ausschnitte und Fugen rechnet der Lack-Shader aus Abstandsfunktionen, deshalb bleiben sie in jeder Entfernung scharf.
 import * as THREE from '../vendor/three.module.js';
 import { SPEC } from './physics.js';
-import { U } from './gfx.js';
+import { U, BEADS } from './gfx.js';
 import { tab, Z1, TOP, WID, CTOP, pw, cl, sm, lowW, shoulder, halfW, bz, surf, CS, sideX, cabP, faceZ, paper, roundel, joinGeo } from './carshape.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -20,11 +20,13 @@ const SDF = glPoly('sKid', KID) + glPoly('sMid', MID) + glPoly('sAir', AIR) + gl
 // Umgebung im Lack wie in gfx.reflective, dazu Ausschnitte (cut) und Fugen (gap)
 function skin(m, key, { base, strength, cut = '', gap = '', glass = false }) {
   m.customProgramCacheKey = () => 'm2-' + key;
-  m.onBeforeCompile = s => { s.uniforms.uCube = U.uCube; s.uniforms.uCubeOn = U.uCubeOn; s.uniforms.uWet = U.uWet;
+  m.onBeforeCompile = s => { s.uniforms.uCube = U.uCube; s.uniforms.uCubeOn = U.uCubeOn; s.uniforms.uWet = U.uWet; s.uniforms.uFine = U.uFine;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP,vWN,vO,vON;').replace('#include <project_vertex>', '#include <project_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;vWN=mat3(modelMatrix)*objectNormal;vO=transformed;vON=objectNormal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP,vWN,vO,vON;uniform samplerCube uCube;uniform float uCubeOn,uWet;${cut || gap ? SDF : ''}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP,vWN,vO,vON;uniform samplerCube uCube;uniform float uCubeOn,uWet,uFine;${BEADS}${cut || gap ? SDF : ''}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nvec3 o=vO;float ax=abs(o.x),gp=0.;${cut}`)
-      .replace('#include <opaque_fragment>', `${gap}{vec3 V=normalize(vWP-cameraPosition),n=normalize(vWN);if(dot(V,n)>0.)n=-n;float F=${base}+(1.-${base})*pow(1.-max(dot(-V,n),0.),5.);vec3 R=reflect(V,n);if(uCubeOn>0.)outgoingLight=mix(outgoingLight,min(textureCube(uCube,R).rgb,vec3(6.)),clamp(F*${strength},0.,1.)*uCubeOn);${glass ? 'diffuseColor.a=clamp(diffuseColor.a+F*.9,0.,1.);' : ''}}\noutgoingLight*=1.-.9*gp;\n#include <opaque_fragment>`); };
+      // „Ultra“: nur die scharfe Spiegelung zählt, die unscharfe Umgebung würde den Lack ausbleichen
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{float pk=1.-.6*uFine*step(.5,uCubeOn);reflectedLight.indirectSpecular*=pk;\n#ifdef USE_CLEARCOAT\nclearcoatSpecularIndirect*=pk;\n#endif\n}')
+      .replace('#include <opaque_fragment>', `${gap}{vec3 V=normalize(vWP-cameraPosition),n=normalize(vWN);if(dot(V,n)>0.)n=-n;n=beads(n,vO,uWet*uFine*(1.-smoothstep(5.,14.,distance(vWP,cameraPosition))));float F=${base}+(1.-${base})*pow(1.-max(dot(-V,n),0.),5.)+uFine*(.09+.07*uWet);vec3 R=reflect(V,n);if(uCubeOn>0.)outgoingLight=mix(outgoingLight,min(textureCube(uCube,R).rgb,vec3(6.)),clamp(F*${strength},0.,1.)*uCubeOn);${glass ? 'diffuseColor.a=clamp(diffuseColor.a+F*.9,0.,1.);' : ''}}\noutgoingLight*=1.-.9*gp;\n#include <opaque_fragment>`); };
   return m;
 }
 const CUT = `if(o.z>1.55){vec2 f=vec2(ax,o.y);if(sKid(f)<0.||sMid(vec2(o.x,o.y))<0.||sAir(f)<0.||sHead(f)<0.)discard;}

@@ -1,0 +1,15 @@
+// Stufe „Ultra“: node test/ultra.cjs (Server auf 5173). Prüft Umstellung alter Einstellungen, Texturen, Shader und Stufenwechsel.
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), errs = []; let bad = 0; const ok = (n, v) => { if (!v) bad++; console.log((v ? 'ok   ' : 'FAIL ') + n); };
+  const open = async set => { const c = await b.newContext({ viewport: { width: 320, height: 200 } }), p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (/THREE\.|GL_INVALID|shader error/i.test(m.text())) errs.push(m.text().slice(0, 600)); });
+    await p.addInitScript(s => { window.__test = true; if (s && !localStorage.getItem('hochwald.set')) localStorage.setItem('hochwald.set', JSON.stringify(s)); }, set); await p.goto('http://localhost:5173/'); await p.waitForFunction(() => window.__game, null, { timeout: 60000 }); return p; };
+  const p = await open({ gfx: '1', color: 2 }); ok('alte Einstellung wird auf Ultra gehoben, Rest bleibt', await p.evaluate(() => __game.set.gfx === '3' && __game.set.color === 2 && document.getElementById('g-3').checked));
+  ok('Fototexturen geladen', await p.evaluate(async () => { await __game.photos; const t = performance.getEntriesByType('resource').filter(e => /webp/.test(e.name)); return t.length === 8 && t.every(e => e.responseStatus === 200 && /\?v=/.test(e.name)); }));
+  const mean = wx => p.evaluate(wx => { const g = __game; document.getElementById('w-' + wx).click(); if (g.state === 'menu') g.begin(); g.applyWeather(wx); g.renderer.setPixelRatio(.5); g.renderer.setSize(320, 200, false); g.render(.016); const gl = g.renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, a = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, 6408, 5121, a); let s = 0; for (let i = 0; i < a.length; i += 4) s += a[i + 1]; return s / (w * h); }, wx);
+  for (const wx of ['dry', 'rain', 'snow']) { const m = await mean(wx); ok(`Bild bei ${wx}, Helligkeit ${m.toFixed(0)}`, m > 40 && m < 215); }
+  ok('Wechsel zwischen den Stufen', await p.evaluate(() => { const g = __game; for (const q of [2, 0, 3]) { g.quality(q); g.renderer.setPixelRatio(.4); g.renderer.setSize(320, 200, false); g.render(.016); } return g.renderer.getContext().getError() === 0; }));
+  ok('zweiter Besuch: eigene Wahl bleibt', await p.evaluate(() => { document.getElementById('g-1').click(); return JSON.parse(localStorage.getItem('hochwald.set')).gfx === '1'; }) && await (async () => { await p.reload(); await p.waitForFunction(() => window.__game, null, { timeout: 60000 }); return p.evaluate(() => __game.set.gfx === '1'); })());
+  const n = await open(null); ok('neue Spieler starten auf Hoch', await n.evaluate(() => __game.set.gfx === '2'));
+  ok('keine Fehler', !errs.length); for (const e of errs.slice(0, 5)) console.log(e); await b.close(); process.exit(bad ? 1 : 0);
+})().catch(e => { console.log('FAIL', e.message); process.exit(1); });

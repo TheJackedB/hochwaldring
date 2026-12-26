@@ -2,7 +2,9 @@
 import * as THREE from '../vendor/three.module.js';
 import { COVER, SOFT } from './weather.js';
 import { rng } from './rand.js';
-export const U = { uWet: { value: 0 }, uSnow: { value: 0 }, uLevel: { value: 0 }, uTime: { value: 0 }, uRain: { value: 0 }, uPud: { value: null }, uMir: { value: null }, uMirOn: { value: 0 }, uMirM: { value: new THREE.Matrix4() }, uMirP: { value: new THREE.Vector4() }, uCube: { value: null }, uCubeOn: { value: 0 }, uEye: { value: new THREE.Vector3(0, -9e3, 0) }, uNear: { value: 0 }, uSunV: { value: new THREE.Vector3(0, 1, 0) } };
+export const ROAD = { L: 1 }; // Streckenlänge, setzt buildWorld
+export const U = { uWet: { value: 0 }, uSnow: { value: 0 }, uLevel: { value: 0 }, uTime: { value: 0 }, uRain: { value: 0 }, uPud: { value: null }, uMir: { value: null }, uMirOn: { value: 0 }, uMirM: { value: new THREE.Matrix4() }, uMirP: { value: new THREE.Vector4() }, uCube: { value: null }, uCubeOn: { value: 0 }, uEye: { value: new THREE.Vector3(0, -9e3, 0) }, uNear: { value: 0 }, uSunV: { value: new THREE.Vector3(0, 1, 0) }, uPhoto: { value: 0 }, uTexB: { value: null }, uSnowN: { value: null }, uCloud: { value: 0 }, uFine: { value: 0 } };
+U.uTexB.value = U.uSnowN.value = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); U.uSnowN.value.needsUpdate = true;
 
 // ---------- Texturen
 const wrap = t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
@@ -72,36 +74,50 @@ export function patch(m, kind = 'prop') {
       ${leaf && !grassy ? 'float nearT=distance(instanceMatrix[3].xz,uEye.xz);' : ''}${far ? 'if(nearT<uNear)transformed=vec3(0.),wq=vec4(instanceMatrix[3].xyz,1.);' : ''}
       ${kind === 'leaf' ? '{float t=max(0.,transformed.y-1.)*.012;vec3 b=instanceMatrix[3].xyz;transformed.xz+=vec2(sin(uTime*1.1+b.x+transformed.y*.3),cos(uTime*.9+b.z+transformed.x))*t*.5;}' : ''}
       vWP=(modelMatrix*wq).xyz;vWN=mat3(modelMatrix)*wn;${road ? 'vTk=tk;' : ''}`).replace(/(#include <project_vertex>)([\s\S]*)$/, (a, b, c) => leaf ? c.replace(/^([\s\S]*?vWN=mat3\(modelMatrix\)\*wn;)/, '$1\n#include <project_vertex>') : a);
-    let f = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP;varying vec3 vWN;uniform float uWet,uSnow,uLevel,uTime,uRain,uMirOn;uniform sampler2D uPud,uMir;uniform mat4 uMirM;uniform vec4 uMirP;uniform vec3 uSunV;${NOISE}
+    let f = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP;varying vec3 vWN;uniform float uWet,uSnow,uLevel,uTime,uRain,uMirOn;uniform sampler2D uPud,uMir;uniform mat4 uMirM;uniform vec4 uMirP;uniform vec3 uSunV;uniform float uPhoto,uCloud,uFine;uniform sampler2D uTexB,uSnowN;${NOISE}
       ${road ? `varying vec3 vTk;vec2 rip(vec2 p,float t){vec2 g=floor(p),o=vec2(0.);for(int i=0;i<2;i++){vec2 c=g+float(i)*vec2(.5);vec2 q=p+float(i)*vec2(.37,.71);c=floor(q);float h=hh(c+float(i)*17.);float k=fract(t*.9+h);vec2 d=fract(q)-.5-.25*(vec2(hh(c+3.1),hh(c+7.7))-.5);float r=length(d);float w=sin((r-k*.5)*46.)*(1.-smoothstep(0.,.09,abs(r-k*.5)))*(1.-k);o+=d/max(r,.01)*w;}return o;}` : ''}`);
+    // Fototexturen in zwei gegeneinander verdrehten Größen mischen, sonst sieht man die Wiederholung; Wiese dazu mit Waldboden
+    if (road || kind === 'ground') f = f.replace('#include <map_fragment>', `#ifdef USE_MAP
+      vec4 texA=texture2D(map,vMapUv);if(uPhoto>.5){vec2 rq=mat2(.8,.6,-.6,.8)*vMapUv*${road ? '.57' : '.41'};texA.rgb=mix(texA.rgb,texture2D(map,rq).rgb,smoothstep(.3,.7,nn(vWP.xz*${road ? '.45' : '.21'})));
+      ${road ? '' : 'float fk=smoothstep(.5,.78,nn(vWP.xz*.05)*.65+nn(vWP.xz*.5)*.35);texA.rgb=mix(texA.rgb*vec3(.66,.86,.5),texture2D(uTexB,vMapUv*.8).rgb*vec3(.7,.7,.62),fk*.75);'}}
+      diffuseColor*=texA;
+      #endif`);
     f = f.replace('#include <color_fragment>', `#include <color_fragment>
       float up=${kind === 'ground' || road ? '1.' : 'normalize(vWN).y'};float gn=nn(vWP.xz*.9+vWP.y*.7);
       ${kind === 'prop' ? 'diffuseColor.rgb*=.86+.2*nn(vWP.xz*2.3+vWP.y*3.1)+.08*gn;' : ''}
       ${kind === 'ground' ? 'diffuseColor.rgb*=.8+.4*nn(vWP.xz*.11)*(.7+.6*gn);' : ''}
       float pud=0.;
-      ${road ? `diffuseColor.rgb*=.86+.28*nn(vWP.xz*.35);float pr=texture2D(uPud,vTk.xy).r+(nn(vWP.xz*3.)-.5)*.018;pud=uLevel>0.?smoothstep(0.,1.,(pr-(1.-${COVER}*uLevel))/${SOFT.toFixed(3)}):0.;
+      ${road ? `diffuseColor.rgb*=.86+.28*nn(vWP.xz*.35);float tar=0.;if(uPhoto>.5){float la=(vTk.x-.5)*2.,al=vTk.y*${ROAD.L.toFixed(1)},px2=max(fwidth(al),.004),wob=(nn(vWP.xz*1.3)-.5)*.012;
+      tar=1.-smoothstep(.004,.0065+px2*.12,abs(la+.004+wob));vec2 cell=vec2(floor(al/23.),floor(la*2.));float hc=hh(cell+3.);if(hc>.8){vec2 c=vec2(fract(al/23.)*23.,fract(la*2.));vec2 e=min(c-vec2(3.,.12),vec2(6.+hc*13.,.9)-c)*vec2(1.,2.8);float ed=min(e.x,e.y);diffuseColor.rgb*=mix(1.,.72+.1*gn,smoothstep(-.02,.04,ed));tar=max(tar,1.-smoothstep(.03,.05+px2,abs(ed)));}
+      vec2 cr=vWP.xz*1.7;float cv=abs(nn(cr+nn(cr*2.7)*.9)-.5);tar=max(tar,(1.-smoothstep(.006,.016+px2*.4,cv))*smoothstep(.68,.8,nn(vWP.zx*.09+8.))*.8);diffuseColor.rgb*=1.-.55*tar;}float pr=texture2D(uPud,vTk.xy).r+(nn(vWP.xz*3.)-.5)*.018;pud=uLevel>0.?smoothstep(0.,1.,(pr-(1.-${COVER}*uLevel))/${SOFT.toFixed(3)}):0.;
       float lnx=abs(vTk.z),rut=(1.-smoothstep(.12,.5,abs(lnx-.8)))*.8+(1.-smoothstep(.6,3.2,lnx))*.28;float cov=clamp(1.02-rut*(.6+.6*nn(vWP.xz*vec2(1.7))),0.,1.);
       diffuseColor.rgb*=1.-uWet*(.42+.2*pud);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.34,.37,.42),vec3(.56,.61,.68),smoothstep(1.6,4.8,lnx))*(.82+.3*gn),uSnow*cov);`
         : `float sn=uSnow*smoothstep(${leaf ? '-.15,.75' : '.35,.75'},up+(gn-.5)*.5);diffuseColor.rgb*=1.-uWet*.22;${leaf ? 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.9,.76)*dot(diffuseColor.rgb,vec3(.33)),uSnow*.75);' : ''}diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.82,.88)*(.9+.14*gn),sn*${leaf ? '.66' : '.96'});`}`);
     f = f.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       ${road ? `float dMir=abs(dot(vec4(vWP,1.),uMirP));float mk=uMirOn*exp(-dMir*.9)*(1.-smoothstep(60.,190.,distance(vWP,cameraPosition)));
-      roughnessFactor=mix(roughnessFactor,mix(.34,.04,pud),uWet);roughnessFactor=mix(roughnessFactor,.95,max(mk*uWet,uSnow*cov));` : `roughnessFactor*=1.-uWet*${leaf ? '.2' : '.45'};roughnessFactor=mix(roughnessFactor,.9,sn);`}`);
+      roughnessFactor=mix(roughnessFactor,.6,tar);roughnessFactor=mix(roughnessFactor,mix(.34,.04,pud),uWet);roughnessFactor=mix(roughnessFactor,.95,max(mk*uWet,uSnow*cov));` : `roughnessFactor*=1.-uWet*${leaf ? '.2' : '.45'};roughnessFactor=mix(roughnessFactor,.9,sn);`}`);
+    // Wolkenschatten ziehen über Strecke, Wiese und Wald
+    f = f.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif(uCloud>0.){vec2 cq=vWP.xz*.0055+uTime*vec2(.016,.009);float cs=1.-uCloud*smoothstep(.5,.72,nn(cq)*.6+nn(cq*2.7+5.)*.28+nn(cq*7.+1.)*.12);reflectedLight.directDiffuse*=cs;reflectedLight.directSpecular*=cs;}');
+    if (road || kind === 'ground') f = f.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nif(uSnow>0.&&uPhoto>.5){vec3 q=texture2D(uSnowN,vWP.xz*.42).xyz*2.-1.;normal=normalize(normal+(viewMatrix*vec4(q.x,0.,-q.y,0.)).xyz*.9*${road ? 'cov' : 'sn'});}`)
+      .replace('#include <opaque_fragment>', `if(uFine*uSnow>0.){float gd=distance(vWP,cameraPosition);vec2 gq=floor(vWP.xz*120.);float gl=step(.992,hh(gq))*pow(max(0.,sin(hh(gq+7.)*60.+dot(cameraPosition.xz,vec2(1.7,2.3)))),12.);outgoingLight+=vec3(.9,.95,1.)*gl*(1.-smoothstep(5.,16.,gd))*1.6*${road ? 'cov' : 'sn'};}\n#include <opaque_fragment>`);
     // Laub: nur die gesetzten Normalen zählen (keine dunklen Rückseiten), Gegenlicht scheint durch
     if (leaf) f = f.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);nonPerturbedNormal=normal;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular*=.1;reflectedLight.indirectSpecular*=.35;').replace('#include <opaque_fragment>', `{vec3 V=normalize(vWP-cameraPosition);outgoingLight+=diffuseColor.rgb*vec3(1.,.92,.55)*pow(max(dot(V,uSunV),0.),4.)*${grassy ? '.9' : '.6'}*(1.-uWet)*(1.-uSnow);}\n#include <opaque_fragment>`);
     if (road) {
       f = f.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(mix(normal,nonPerturbedNormal,max(pud,uSnow*cov*.8)));');
       f = f.replace('#include <opaque_fragment>', `if(uWet>0.&&mk>.003){vec3 V=normalize(cameraPosition-vWP);float cs=clamp(V.y,0.,1.);float F=mix(.05,.16,pud)+.84*pow(1.-cs,mix(3.4,2.6,pud));vec4 pc=uMirM*vec4(vWP,1.);vec2 uv=pc.xy/pc.w;
-        vec2 rp=uRain*pud>.02?rip(vWP.xz*2.6,uTime)*(1.-smoothstep(8.,45.,distance(vWP,cameraPosition))):vec2(0.);vec2 mic=(vec2(nn(vWP.xz*22.),nn(vWP.zx*22.+9.))-.5);uv+=rp*.02*pud+mic*mix(.035,.0035,pud);
+        vec2 rp=uRain*pud>.02?rip(vWP.xz*2.6,uTime)*(1.-smoothstep(8.,45.,distance(vWP,cameraPosition))):vec2(0.);vec2 mic=(vec2(nn(vWP.xz*22.),nn(vWP.zx*22.+9.))-.5);uv+=rp*.02*pud+mic*mix(uFine>0.?.012:.035,.0025,pud);
         vec3 r=textureLod(uMir,clamp(uv,.002,.998),mix(3.2,0.,pud)).rgb;outgoingLight=mix(outgoingLight,r,clamp(F*mix(.72,1.,pud),0.,1.)*mk*uWet);outgoingLight+=vec3(.5,.55,.6)*max(rp.x+rp.y,0.)*.10*pud;}\n#include <opaque_fragment>`);
     }
     s.fragmentShader = f;
   };
   return m;
 }
+// Regentropfen auf Lack und Glas: Kugeln in einem Raster, angeschnitten von der Oberfläche, kippen die Normale
+export const BEADS = `float bh(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}vec3 beads(vec3 n,vec3 p,float k){if(k<=0.)return n;for(int i=0;i<2;i++){vec3 q=p*(i==0?34.:71.),c=floor(q);float r=bh(c)*.42;vec3 f=q-c-.5-(vec3(bh(c+3.),bh(c+5.),bh(c+9.))-.5)*.25;float l=length(f);if(l<r&&r>.14){f-=n*dot(f,n);n=normalize(n+f/r*1.5*k);}}return n;}`;
 // Lack und Scheiben: scharfe Spiegelung der Umgebung (Würfelkarte um das eigene Auto)
 export function reflective(m, base, strength) {
   m.customProgramCacheKey = () => 'cube' + base + strength;
-  m.onBeforeCompile = s => { s.uniforms.uCube = U.uCube; s.uniforms.uCubeOn = U.uCubeOn; s.uniforms.uSnow = U.uSnow;
+  m.onBeforeCompile = s => { s.uniforms.uCube = U.uCube; s.uniforms.uCubeOn = U.uCubeOn;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying vec3 vWN;').replace('#include <project_vertex>', '#include <project_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;vWN=mat3(modelMatrix)*objectNormal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying vec3 vWN;uniform samplerCube uCube;uniform float uCubeOn;').replace('#include <opaque_fragment>', `if(uCubeOn>0.){vec3 V=normalize(vWP-cameraPosition),n=normalize(vWN);if(dot(V,n)>0.)n=-n;float F=${base}+(1.-${base})*pow(1.-max(dot(-V,n),0.),5.);outgoingLight=mix(outgoingLight,min(textureCube(uCube,reflect(V,n)).rgb,vec3(6.)),clamp(F*${strength},0.,1.)*uCubeOn);}\n#include <opaque_fragment>`); };
   return m;
@@ -123,10 +139,10 @@ export class Mirror {
 }
 // Würfelkarte: pro Bild wird nur eine der sechs Seiten erneuert
 export class CarCube {
-  constructor(size = 256) { this.rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.cc = new THREE.CubeCamera(.6, 1500, this.rt); this.i = 0; U.uCube.value = this.rt.texture; }
-  step(r, scene, x, y, z, all) {
+  constructor(size = 512) { this.rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.cc = new THREE.CubeCamera(.6, 1500, this.rt); this.i = 0; U.uCube.value = this.rt.texture; }
+  step(r, scene, x, y, z, faces) {
     const c = this.cc; if (c.coordinateSystem !== r.coordinateSystem) { c.coordinateSystem = r.coordinateSystem; c.updateCoordinateSystem(); } c.position.set(x, y + .7, z); c.updateMatrixWorld();
-    const on = U.uCubeOn.value, mo = U.uMirOn.value; U.uCubeOn.value = 0; U.uMirOn.value = 0; for (let n = all ? 6 : 1; n--;) { const k = this.i++ % 6, cam = c.children[k]; cam.layers.enable(1); this.rt.texture.generateMipmaps = k === 5; r.setRenderTarget(this.rt, k); r.clear(); r.render(scene, cam); } r.setRenderTarget(null); U.uCubeOn.value = on; U.uMirOn.value = mo;
+    const on = U.uCubeOn.value, mo = U.uMirOn.value; U.uCubeOn.value = 0; U.uMirOn.value = 0; U.uCube.value = null; /* nie lesen, worauf gerade gezeichnet wird */ for (let n = faces; n--;) { const k = this.i++ % 6, cam = c.children[k]; cam.layers.enable(1); this.rt.texture.generateMipmaps = k === 5; r.setRenderTarget(this.rt, k); r.clear(); r.render(scene, cam); } r.setRenderTarget(null); U.uCube.value = this.rt.texture; U.uCubeOn.value = on; U.uMirOn.value = mo;
   }
 }
 // ---------- Regen und Schneefall: Partikelkasten, der mit der Kamera wandert

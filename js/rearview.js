@@ -14,7 +14,7 @@ export class RearView {
   // Unter "Hoch" jedes Bild, sonst jedes zweite
   update(scene, me, quality) {
     if (quality < 2 && this.n++ % 2) return;
-    const [w, h] = [[384, 96], [640, 160], [960, 240]][quality]; if (this.rt.width !== w) this.rt.setSize(w, h);
+    const [w, h] = [[384, 96], [640, 160], [960, 240], [1600, 400]][quality]; if (this.rt.width !== w) this.rt.setSize(w, h);
     const [x, y, z, yaw] = me.pos, k = me.car, s = Math.sin(yaw), c = Math.cos(yaw), cam = this.cam, r = this.r, own = me.view.root.visible, on = U.uMirOn.value, cu = U.uCubeOn.value, sh = r.shadowMap.needsUpdate;
     cam.position.set(x - s * .4, y + 1.3, z - c * .4); cam.lookAt(x - s * 20, y + .75 - k.gradF * 20, z - c * 20);
     me.view.root.visible = false; U.uMirOn.value = 0; U.uCubeOn.value = 0; r.shadowMap.needsUpdate = false; r.setRenderTarget(this.rt); r.clear(); r.render(scene, cam); r.setRenderTarget(null);
