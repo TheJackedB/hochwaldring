@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { COVER, SOFT } from './weather.js';
 import { rng } from './rand.js';
-export const U = { uWet: { value: 0 }, uSnow: { value: 0 }, uLevel: { value: 0 }, uTime: { value: 0 }, uRain: { value: 0 }, uPud: { value: null }, uMir: { value: null }, uMirOn: { value: 0 }, uMirM: { value: new THREE.Matrix4() }, uMirP: { value: new THREE.Vector4() }, uCube: { value: null }, uCubeOn: { value: 0 } };
+export const U = { uWet: { value: 0 }, uSnow: { value: 0 }, uLevel: { value: 0 }, uTime: { value: 0 }, uRain: { value: 0 }, uPud: { value: null }, uMir: { value: null }, uMirOn: { value: 0 }, uMirM: { value: new THREE.Matrix4() }, uMirP: { value: new THREE.Vector4() }, uCube: { value: null }, uCubeOn: { value: 0 }, uEye: { value: new THREE.Vector3(0, -9e3, 0) }, uNear: { value: 0 }, uSunV: { value: new THREE.Vector3(0, 1, 0) } };
 
 // ---------- Texturen
 const wrap = t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
@@ -33,26 +33,46 @@ function cutout(w, h, draw, fill) {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = (y * w + x) * 4, b = ((h - 1 - y) * w + x) * 4, A = d[a + 3]; if (A < 40) o.set([...fill, A], b); else o.set([d[a], d[a + 1], d[a + 2], Math.min(255, A * 1.4)], b); }
   const t = new THREE.DataTexture(o, w, h); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true; return t;
 }
-// Unterster Streifen (v < 0.06) ist deckend und dient als Rinde
-const bark = (g, w, h) => { g.fillStyle = '#b9a48c'; g.fillRect(0, h * .93, w, h * .07); };
-export const needles = () => cutout(512, 256, (g, w, h) => { const r = rng(3); g.lineCap = 'round'; for (let k = 0; k < 15; k++) { const x0 = (k + .5) / 15 * w, len = h * (.72 + r() * .2), sway = (r() - .5) * 24; for (let i = 0; i < 95; i++) { const t = i / 95, y = t * len, x = x0 + sway * t, l = (7 + 25 * Math.sin(Math.min(1, t * 1.25) * 2.7)) * (.7 + r() * .5); for (const s of [-1, 1]) { const v = 105 + r() * 130 | 0; g.strokeStyle = `rgb(${v * .82 | 0},${v},${v * .72 | 0})`; g.lineWidth = 2 + r() * 1.6; for (const o of [0, -w, w]) { g.beginPath(); g.moveTo(x + o, y); g.lineTo(x + o + s * l, y + l * .55); g.stroke(); } } } } g.clearRect(0, h * .93, w, h); bark(g, w, h); }, [128, 156, 112]);
-export const leaves = () => cutout(256, 256, (g, w, h) => { const r = rng(5); for (let i = 0; i < 520; i++) { const a = r() * 6.3, R = Math.sqrt(r()) * 104 * (.8 + .2 * Math.sin(a * 5)), x = 128 + Math.cos(a) * R, y = 116 + Math.sin(a) * R, v = 95 + (1 - y / h) * 80 + r() * 70 | 0; g.fillStyle = `rgb(${v * .93 | 0},${v},${v * .62 | 0})`; g.beginPath(); g.ellipse(x, y, 5 + r() * 5, 2.6 + r() * 2.4, r() * 6, 0, 7); g.fill(); } g.clearRect(0, h * .93, w, h); bark(g, w, h); }, [150, 165, 100]);
-export const blades = () => cutout(128, 64, (g, w, h) => { const r = rng(6); for (let i = 0; i < 46; i++) { const x = 6 + r() * (w - 12), l = h * (.45 + r() * .5), v = 80 + r() * 90; g.fillStyle = `rgb(${v * .8 | 0},${v},${v * .42 | 0})`; const b = (r() - .5) * 22; g.beginPath(); g.moveTo(x - 1.8, h); g.quadraticCurveTo(x + b * .3, h - l * .6, x + b, h - l); g.quadraticCurveTo(x + b * .3 + 1.8, h - l * .5, x + 1.8, h); g.fill(); } }, [96, 122, 50]);
+// Laub und Gras: rgb(...) aus Grundfarbe mal Helligkeit
+const tone = (c, v) => `rgb(${c.map(k => Math.min(255, k * v) | 0)})`;
+// Fichtenzweige: zwei Varianten übereinander, Ast läuft von links (Stamm) nach rechts (Spitze)
+export const sprays = () => cutout(1024, 1024, (g, w, h) => { const r = rng(3); g.lineCap = 'round';
+  for (let k = 0; k < 2; k++) { const y0 = h * (.25 + k * .5), H = h * .235, twig = (x, y, l, a, d) => { const n = l / 3.2 | 0; let px = x, py = y; for (let i = 0; i < n; i++) { const t = i / n, X = x + Math.cos(a) * l * t, Y = y + Math.sin(a) * l * t + t * t * l * .06; if (d) { g.strokeStyle = tone([92, 70, 48], .7 + t * .3); g.lineWidth = 3.2 * (1 - t) + .8; g.beginPath(); g.moveTo(px, py); g.lineTo(X, Y); g.stroke(); } px = X; py = Y;
+        for (const s of [-1, 1]) for (let q = 0; q < 2; q++) { const b = a + s * (.55 + r() * .5), e = (11 + r() * 8) * (1 - t * .45), v = .5 + r() * .5 + t * .3; g.strokeStyle = tone(r() > .93 ? [128, 134, 72] : [58, 104, 50], v); g.lineWidth = 1.5 + r(); g.beginPath(); g.moveTo(X, Y); g.lineTo(X + Math.cos(b) * e, Y + Math.sin(b) * e); g.stroke(); } } };
+    const L = w * .93; for (let i = 0; i < 30; i++) { const t = .05 + i / 30 * .9, x = L * t, y = y0 + Math.sin(t * 3 + k) * 8; for (const s of [-1, 1]) { const l = H * (1.02 - t * .82) * (.72 + r() * .34) * Math.min(1, .45 + t * 4); twig(x, y, l, s * (.95 + r() * .2), true); if (l > 70) for (const m of [.4, .7]) twig(x + Math.cos(s) * l * m, y + Math.sin(s) * l * m, l * .36, s * .25, false); } }
+    twig(4, y0, L, 0, true); g.strokeStyle = 'rgb(88,66,46)'; g.lineWidth = 7; g.beginPath(); g.moveTo(0, y0); g.lineTo(w * .35, y0 + 4); g.stroke(); } }, [42, 76, 36]);
+// Laubbüschel: einzelne Blätter mit Mittelrippe, hinten dunkel, vorn hell. c: Blattfarbe, len: Blattgröße
+export const foliage = (seed, c, len, n) => cutout(1024, 1024, (g, w, h) => { const r = rng(seed); g.lineCap = 'round';
+  const tips = []; for (let i = 0; i < 9; i++) { let x = w / 2, y = h * .6, a = i / 9 * 6.283 + r() * .5; for (let k = 0; k < 9; k++) { const X = x + Math.cos(a) * w * .047, Y = y + Math.sin(a) * w * .047; g.strokeStyle = 'rgb(74,58,42)'; g.lineWidth = 9 - k * .85; g.beginPath(); g.moveTo(x, y); g.lineTo(X, Y); g.stroke(); x = X; y = Y; a += (r() - .5) * .7; tips.push([x, y]); } }
+  for (let i = 0; i < n; i++) { const f = i / n, t = tips[r() * tips.length | 0], x = t[0] + (r() - .5) * w * .2, y = t[1] + (r() - .5) * w * .2; if (Math.hypot(x - w / 2, y - h / 2) > w * .455) continue; const l = len * (.7 + r() * .6), a = r() * 6.283, v = (.42 + f * .5) * (.82 + r() * .36), q = r() > .94 ? [c[0] * 1.35, c[1] * 1.05, c[2] * .8] : c; g.save(); g.translate(x, y); g.rotate(a); g.scale(1, .55 + r() * .45);
+    for (const s of [-1, 1]) { g.fillStyle = tone(q, v * (s > 0 ? 1.12 : .9)); g.beginPath(); g.moveTo(-l, 0); g.bezierCurveTo(-l * .5, s * l * .62, l * .35, s * l * .6, l, 0); g.fill(); } g.strokeStyle = tone(q, v * 1.4); g.lineWidth = 1.6; g.beginPath(); g.moveTo(-l, 0); g.lineTo(l * .9, 0); g.stroke(); g.restore(); } }, c.map(k => k * .62 | 0));
+export const bark = birch => surface(512, (g, s, tile) => { const r = rng(birch ? 14 : 13); g.fillStyle = birch ? 'rgb(214,210,200)' : 'rgb(92,76,60)'; g.fillRect(0, 0, s, s);
+  if (birch) { for (let i = 0; i < 260; i++) { const l = 8 + r() * 60, v = r() > .75 ? 40 : 165; tile(r() * s, r() * s, 70, (x, y) => { g.fillStyle = `rgba(${v},${v - 4},${v - 10},.75)`; g.beginPath(); g.ellipse(x, y, l * .5, 1 + r() * (v < 50 ? 6 : 2), 0, 0, 7); g.fill(); }); } }
+  else for (let i = 0; i < 1500; i++) { const l = 20 + r() * 70, v = r(), W = 2 + r() * 7; tile(r() * s, r() * s, 100, (x, y) => { g.strokeStyle = v > .55 ? tone([134, 114, 92], .75 + r() * .4) : 'rgba(36,28,22,.85)'; g.lineWidth = W; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + (v - .5) * 26, y + l * .5, x + (v - .5) * 8, y + l); g.stroke(); }); } }, 3.2, [1, .8]);
+// Gras: vier Sorten nebeneinander (dichte Büschel, hohe Halme mit Rispen, Kraut, Wiesenblumen)
+export const blades = () => cutout(2048, 512, (g, w, h) => { const r = rng(6), W = w / 4; g.lineCap = 'round';
+  const blade = (x, l, b, wd, c) => { const q = g.createLinearGradient(0, h, 0, h - l); q.addColorStop(0, tone(c, .38)); q.addColorStop(.45, tone(c, .85)); q.addColorStop(1, tone(c, 1.25)); g.fillStyle = q; g.beginPath(); g.moveTo(x - wd, h); g.quadraticCurveTo(x + b * .25 - wd * .6, h - l * .6, x + b, h - l); g.quadraticCurveTo(x + b * .25 + wd, h - l * .55, x + wd, h); g.fill(); };
+  for (let k = 0; k < 4; k++) { const X = k * W, n = [120, 70, 60, 80][k]; for (let i = 0; i < n; i++) { const x = X + W * (.13 + .74 * r()), l = h * [.35 + r() * .5, .4 + r() * .55, .2 + r() * .4, .3 + r() * .45][k], c = r() > .86 ? [158, 146, 86] : [[86, 122, 44], [104, 128, 56], [70, 108, 42], [92, 124, 48]][k], b = Math.max(X + 14 - x, Math.min(X + W - 14 - x, (r() - .5) * l * .75)); blade(x, l, b, 2.6 + r() * 3, c); if (k === 1 && r() > .62) for (let j = 0; j < 16; j++) { g.fillStyle = tone([186, 168, 112], .7 + r() * .4); g.beginPath(); g.ellipse(x + b + (r() - .5) * 13, h - l + j * 4.4, 2.6, 6.5, (r() - .5) * 1.2, 0, 7); g.fill(); } }
+    if (k === 2) for (let i = 0; i < 46; i++) { const x = X + W * (.16 + .68 * r()), y = h * (.5 + .42 * r()), q = 12 + r() * 16; g.fillStyle = tone([78, 122, 50], .6 + r() * .6); g.beginPath(); g.ellipse(x, y, q, q * .55, r() * 3, 0, 7); g.fill(); }
+    if (k === 3) for (let i = 0; i < 15; i++) { const x = X + W * (.14 + .72 * r()), y = h * (.2 + .42 * r()), c = [[242, 242, 232], [236, 200, 52], [150, 120, 205]][r() * 3 | 0]; g.strokeStyle = 'rgb(82,110,46)'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .5) * 16, h); g.stroke(); g.fillStyle = tone(c, .9); for (let j = 0; j < 7; j++) { const a = j / 7 * 6.283; g.beginPath(); g.ellipse(x + Math.cos(a) * 7, y + Math.sin(a) * 5, 5.4, 3.8, a, 0, 7); g.fill(); } g.fillStyle = 'rgb(214,160,36)'; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); } } }, [74, 98, 40]);
 
 // ---------- Nässe, Schnee, Pfützen als Zusatz zu MeshStandardMaterial
 const NOISE = `float hh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}float nn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y);}`;
 export function patch(m, kind = 'prop') {
-  if (m.userData.patched) return m; m.userData.patched = true; const road = kind === 'road', leaf = kind === 'leaf';
+  if (m.userData.patched) return m; m.userData.patched = true; const road = kind === 'road', grassy = kind === 'grass', far = kind === 'leaffar', leaf = kind.startsWith('leaf') || grassy;
   m.customProgramCacheKey = () => 'wx-' + kind;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP;varying vec3 vWN;${road ? 'attribute vec3 tk;varying vec3 vTk;' : ''}`).replace('#include <project_vertex>', `#include <project_vertex>
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP;varying vec3 vWN;uniform float uTime,uSnow,uNear;uniform vec3 uEye;${road ? 'attribute vec3 tk;varying vec3 vTk;' : ''}`).replace('#include <project_vertex>', `#include <project_vertex>
       vec4 wq=vec4(transformed,1.);vec3 wn=objectNormal;
       #ifdef USE_INSTANCING
       wq=instanceMatrix*wq;wn=mat3(instanceMatrix)*wn;
       #endif
-      vWP=(modelMatrix*wq).xyz;vWN=mat3(modelMatrix)*wn;${road ? 'vTk=tk;' : ''}`);
-    let f = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP;varying vec3 vWN;uniform float uWet,uSnow,uLevel,uTime,uRain,uMirOn;uniform sampler2D uPud,uMir;uniform mat4 uMirM;uniform vec4 uMirP;${NOISE}
+      ${grassy ? `{vec3 b=instanceMatrix[3].xyz;float ds=distance(b.xz,uEye.xz),k=1.-smoothstep(82.,112.,ds);wq.xyz=b+(wq.xyz-b)*vec3(1.,k,1.);float t=uv.y*uv.y;vec2 g=vec2(sin(uTime*1.7+b.x*.35+b.z*.2),cos(uTime*1.3+b.z*.4))*.5+vec2(sin(uTime*5.1+b.x*2.1+b.z*3.),cos(uTime*4.3+b.x*3.))*.16;wq.xz+=g*t*.11*(1.-uSnow*.8);transformed=(inverse(instanceMatrix)*wq).xyz;vMapUv.x=(vMapUv.x+floor(fract(b.x*7.13+b.z*3.71)*3.999))*.25;}` : ''}
+      ${leaf && !grassy ? 'float nearT=distance(instanceMatrix[3].xz,uEye.xz);' : ''}${far ? 'if(nearT<uNear)transformed=vec3(0.),wq=vec4(instanceMatrix[3].xyz,1.);' : ''}
+      ${kind === 'leaf' ? '{float t=max(0.,transformed.y-1.)*.012;vec3 b=instanceMatrix[3].xyz;transformed.xz+=vec2(sin(uTime*1.1+b.x+transformed.y*.3),cos(uTime*.9+b.z+transformed.x))*t*.5;}' : ''}
+      vWP=(modelMatrix*wq).xyz;vWN=mat3(modelMatrix)*wn;${road ? 'vTk=tk;' : ''}`).replace(/(#include <project_vertex>)([\s\S]*)$/, (a, b, c) => leaf ? c.replace(/^([\s\S]*?vWN=mat3\(modelMatrix\)\*wn;)/, '$1\n#include <project_vertex>') : a);
+    let f = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP;varying vec3 vWN;uniform float uWet,uSnow,uLevel,uTime,uRain,uMirOn;uniform sampler2D uPud,uMir;uniform mat4 uMirM;uniform vec4 uMirP;uniform vec3 uSunV;${NOISE}
       ${road ? `varying vec3 vTk;vec2 rip(vec2 p,float t){vec2 g=floor(p),o=vec2(0.);for(int i=0;i<2;i++){vec2 c=g+float(i)*vec2(.5);vec2 q=p+float(i)*vec2(.37,.71);c=floor(q);float h=hh(c+float(i)*17.);float k=fract(t*.9+h);vec2 d=fract(q)-.5-.25*(vec2(hh(c+3.1),hh(c+7.7))-.5);float r=length(d);float w=sin((r-k*.5)*46.)*(1.-smoothstep(0.,.09,abs(r-k*.5)))*(1.-k);o+=d/max(r,.01)*w;}return o;}` : ''}`);
     f = f.replace('#include <color_fragment>', `#include <color_fragment>
       float up=${kind === 'ground' || road ? '1.' : 'normalize(vWN).y'};float gn=nn(vWP.xz*.9+vWP.y*.7);
@@ -66,6 +86,8 @@ export function patch(m, kind = 'prop') {
     f = f.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       ${road ? `float dMir=abs(dot(vec4(vWP,1.),uMirP));float mk=uMirOn*exp(-dMir*.9)*(1.-smoothstep(60.,190.,distance(vWP,cameraPosition)));
       roughnessFactor=mix(roughnessFactor,mix(.34,.04,pud),uWet);roughnessFactor=mix(roughnessFactor,.95,max(mk*uWet,uSnow*cov));` : `roughnessFactor*=1.-uWet*${leaf ? '.2' : '.45'};roughnessFactor=mix(roughnessFactor,.9,sn);`}`);
+    // Laub: nur die gesetzten Normalen zählen (keine dunklen Rückseiten), Gegenlicht scheint durch
+    if (leaf) f = f.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);nonPerturbedNormal=normal;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular*=.1;reflectedLight.indirectSpecular*=.35;').replace('#include <opaque_fragment>', `{vec3 V=normalize(vWP-cameraPosition);outgoingLight+=diffuseColor.rgb*vec3(1.,.92,.55)*pow(max(dot(V,uSunV),0.),4.)*${grassy ? '.9' : '.6'}*(1.-uWet)*(1.-uSnow);}\n#include <opaque_fragment>`);
     if (road) {
       f = f.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(mix(normal,nonPerturbedNormal,max(pud,uSnow*cov*.8)));');
       f = f.replace('#include <opaque_fragment>', `if(uWet>0.&&mk>.003){vec3 V=normalize(cameraPosition-vWP);float cs=clamp(V.y,0.,1.);float F=mix(.05,.16,pud)+.84*pow(1.-cs,mix(3.4,2.6,pud));vec4 pc=uMirM*vec4(vWP,1.);vec2 uv=pc.xy/pc.w;

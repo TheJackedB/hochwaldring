@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three.module.js';
 import { U } from './gfx.js';
 export class RearView {
   constructor(renderer) {
-    this.r = renderer; this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }); this.cam = new THREE.PerspectiveCamera(20, 4, .3, 4500); this.cam.layers.enable(1); this.n = 0;
+    this.r = renderer; this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }); this.cam = new THREE.PerspectiveCamera(20, 4, .3, 4500); this.cam.layers.enable(1); this.cam.layers.enable(4); this.n = 0;
     const m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, transparent: true, uniforms: { t: { value: this.rt.texture } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
       fragmentShader: `varying vec2 u;uniform sampler2D t;void main(){vec2 p=abs(u-.5)*vec2(4.,1.);vec2 q=max(p-vec2(2.,.5)+.09,0.);if(length(q)>.09)discard;gl_FragColor=vec4(texture2D(t,vec2(1.-u.x,u.y)).rgb*1.05,1.);
       #include <tonemapping_fragment>
