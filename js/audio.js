@@ -12,8 +12,13 @@ function loop(c, sec, { hiss = 0, lo = 400, hi = 7000, rate, f, ms, amp, noisy =
   }
   return b;
 }
+const BEDS = { rain: [7, { hiss: .55, lo: 500, hi: 6500, rate: 900, f: [1600, 6500], ms: [.6, 2.5], amp: .8 }],
+  roof: [5, { rate: 55, f: [240, 1100], ms: [4, 11], amp: 1, noisy: .35 }],
+  crunch: [4, { hiss: .06, lo: 300, hi: 2500, rate: 420, f: [350, 2600], ms: [1.5, 7], amp: 1.3, noisy: .8 }] };
+// Baut Klangpuffer schon vor dem ersten Klick, also ohne laufende Tonausgabe
+const early = { sampleRate: 48000, createBuffer: (numberOfChannels, length, sampleRate) => new AudioBuffer({ numberOfChannels, length, sampleRate }) };
 export class Sound {
-  constructor(n) { this.n = n; this.vol = .6; this.mix = { motor: 1, pops: 1, tyres: 1, weather: 1, rivals: 1 }; }
+  constructor(n) { this.n = n; this.loops = {}; this.beds = {}; this.vol = .6; this.mix = { motor: 1, pops: 1, tyres: 1, weather: 1, rivals: 1 }; }
   // ctx: eigener Kontext für Messungen (test/audio.cjs)
   start(ctx) {
     if (this.c) return this.c.resume?.(); let c; try { c = this.c = ctx ?? new AudioContext(); } catch { return; }
@@ -31,23 +36,26 @@ export class Sound {
     // Grollen: tiefer Anteil der Zündstöße, hart verzerrt und im Takt der halben Zündfolge zerhackt. Reißen: raue Mitten unter Vollgas
     const bp = (f, q) => { const b = c.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; return b; }; this.growl = c.createGain(); this.growl.gain.value = 0; const chop = c.createGain(); chop.gain.value = .65; this.dist.connect(bp(120, .6)).connect(curve(9)).connect(chop).connect(bp(135, .5)).connect(this.growl).connect(motor); this.beat = osc('sine', chop.gain); this.beat.g.gain.value = .45;
     this.rasp = c.createGain(); this.rasp.gain.value = 0; this.dist.connect(bp(1500, .7)).connect(curve(7)).connect(bp(1700, .6)).connect(this.rasp).connect(motor);
-    this.sub = osc('sine', this.eng); this.sub2 = osc('triangle', this.eng); this.whine = osc('sine', motor); this.loops = {}; this.bus = curve(3); this.bus.connect(grp('pops', this.air)); // Knalle laufen über einen eigenen Verzerrer
+    this.sub = osc('sine', this.eng); this.sub2 = osc('triangle', this.eng); this.whine = osc('sine', motor); this.bus = curve(3); this.bus.connect(grp('pops', this.air)); // Knalle laufen über einen eigenen Verzerrer
     const buf = this.noise = c.createBuffer(1, c.sampleRate * 4, c.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const play = (b, f, q, type, to) => { const s = c.createBufferSource(), l = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner(); s.buffer = b; s.loop = true; l.type = type; l.frequency.value = f; l.Q.value = q; g.gain.value = 0; s.connect(l).connect(g).connect(p).connect(to); s.start(0, Math.random() * b.duration); return { s, b: l, g, p }; };
     const nz = (f, q, type = 'bandpass', to = tyres) => play(buf, f, q, type, to);
     this.sq = nz(900, 9); this.sq2 = nz(1350, 14); this.wind = nz(500, .4, 'bandpass', wind); this.grass = nz(160, .7, 'lowpass'); this.bump = nz(220, .6, 'lowpass'); this.breath = nz(500, .8, 'bandpass', motor);
     // Regen: Rauschen mit Tropfen, Tropfen auf dem Blech, nasse Reifen, Pfützen
-    this.rain = play(loop(c, 7, { hiss: .55, lo: 500, hi: 6500, rate: 900, f: [1600, 6500], ms: [.6, 2.5], amp: .8 }), 9000, .5, 'lowpass', sky);
-    this.roof = play(loop(c, 5, { rate: 55, f: [240, 1100], ms: [4, 11], amp: 1, noisy: .35 }), 2600, .5, 'lowpass', sky);
+    this.rain = play(this.bed('rain'), 9000, .5, 'lowpass', sky);
+    this.roof = play(this.bed('roof'), 2600, .5, 'lowpass', sky);
     this.hiss = nz(3200, .5, 'bandpass', tyresWet); this.spray = nz(700, .6, 'bandpass', tyresWet); this.splash = nz(1100, .5, 'bandpass', tyresWet);
     // Schnee: pfeifender Wind in zwei Lagen, knirschende Reifen
     this.howl = [nz(420, 5, 'bandpass', sky), nz(760, 9, 'bandpass', sky)]; this.gust = nz(260, .5, 'bandpass', sky);
-    this.crunch = play(loop(c, 4, { hiss: .06, lo: 300, hi: 2500, rate: 420, f: [350, 2600], ms: [1.5, 7], amp: 1.3, noisy: .8 }), 4200, .5, 'lowpass', tyresWet);
+    this.crunch = play(this.bed('crunch'), 4200, .5, 'lowpass', tyresWet);
     this.riv = Array.from({ length: this.n }, () => { const p = c.createStereoPanner(), f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1500; f.connect(p).connect(rivals); return { f, p, wet: nz(2400, .5, 'bandpass', p) }; });
     this.was = { gear: 1, thr: 0, hit: 0, wet: [0, 0], next: [0, 0], pop: 0 };
   }
   // Schleifen eines Motors, je Auto nur einmal berechnet
-  bank(id) { return this.loops[id] ??= LAYERS.map(r => [1, 0].map(load => engineLoop(this.c, ENGINES[id], r, load))); }
+  bank(id, c = this.c) { return this.loops[id] ??= LAYERS.map(r => [1, 0].map(load => engineLoop(c, ENGINES[id], r, load))); }
+  bed(k, c = this.c) { return this.beds[k] ??= loop(c, ...BEDS[k]); }
+  // Alles Aufwendige im Menü vorab rechnen, in kleinen Stücken; sonst stockt das Bild beim Losfahren
+  async prepare(ids) { for (const f of [...ids.map(id => () => this.bank(id, early)), ...Object.keys(BEDS).map(k => () => this.bed(k, early))]) { await new Promise(r => setTimeout(r, 40)); f(); } }
   voice(b, to) { const s = this.c.createBufferSource(), g = this.c.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(to); s.start(0, Math.random() * b.duration); return { s, g }; }
   // Motorstimmen dem gewählten Auto anpassen
   engine(id) { if (this.id === id) return; this.id = id; for (const v of this.vo ?? []) v.s.stop(); this.vo = this.bank(id).flatMap((l, i) => l.map((b, j) => ({ ...this.voice(b, this.dist), i, load: !j }))); }

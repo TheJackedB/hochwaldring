@@ -4,6 +4,9 @@ import * as THREE from '../vendor/three.module.js';
 export const LAYER = { rock: 0, grass: 1, forest: 2, snow: 3, shore: 4, asphalt: 5, concrete: 6, metal: 7, wood: 8, bark: 9 };
 // Mittlere Albedo der echten Oberfläche; wird beim Erzeugen gemessen und eingestellt
 export const ALBEDO = [.2, .08, .06, .8, .09, .05, .3, .5, .2, .09];
+// Verstärkung je Oberfläche, damit ALBEDO stimmt, für 1024 und 512 Bildpunkte. Einmal gemessen, denn Zurücklesen von der Grafikkarte hält das Laden an.
+// Nach Änderungen an HEIGHT oder DERIVE: node test/ultra.cjs prüft die Helligkeit und nennt die neuen Werte
+const GAIN = { 1024: [1.0866, 1.3135, 1.4019, .9731, .8786, 1.3654, 1.0437, 1.0164, 1.4117, 1.3622], 512: [1.0845, 1.2827, 1.3742, .9698, .8729, 1.3572, 1.0415, 1.0139, 1.4165, 1.3409] };
 const N = ALBEDO.length;
 const LIB = `precision highp float;varying vec2 u;
 vec2 h2(vec2 c,float P,float s){c=mod(c,P);vec3 q=fract(vec3(c.xyx)*vec3(.1031,.1030,.0973)+s*.137);q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}
@@ -53,14 +56,20 @@ void main(){vec4 m=texture2D(h,u);float a=0.,d=5.*px*2.;vec2 g=vec2(texture2D(h,
  else{c=mix(vec3(.022,.016,.012),mix(vec3(.14,.105,.078),vec3(.13,.125,.11),m.w),m.y);c=mix(c,vec3(.05,.075,.025),smoothstep(.62,.75,m.w)*.5);ro=.95;}
  c*=mix(1.,ao,.35)*(.9+.2*big);c*=gain;
  if(mode<.5)gl_FragColor=vec4(c*.5,1.);else if(mode<1.5)gl_FragColor=vec4(sqrt(clamp(c,0.,1.)),clamp(L==0?m.x/.36:L==1?m.y:L==2?m.x*7.:L==4?m.x*7.:L==5?m.y:L==7?1.-m.y:L==8?m.y:m.x*5.+.4,0.,1.));else gl_FragColor=vec4(clamp(g*.25+.5,0.,1.),clamp(ro,0.,1.),ao);}`;
+// Liefert sofort leere Texturen und lässt die Shader übersetzen; draw() füllt sie, sobald das fertig ist. check() misst zur Kontrolle nach
 export function makeSurfaces(r, size = 1024) {
   const VS = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', S = (uniforms, fragmentShader) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending, uniforms, vertexShader: VS, fragmentShader });
   const L = { value: 0 }, hr = new THREE.WebGLRenderTarget(size, size, { type: THREE.FloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }), small = new THREE.WebGLRenderTarget(64, 64, { depthBuffer: false });
   if (!r.extensions.has('EXT_color_buffer_float')) hr.texture.type = THREE.HalfFloatType;
   const hm = S({ L }, HEIGHT), dm = S({ L, h: { value: hr.texture }, px: { value: 1 / size }, gain: { value: 1 }, mode: { value: 0 } }, DERIVE), scene = new THREE.Scene(), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), hm), cam = new THREE.Camera(); q.frustumCulled = false; scene.add(q);
-  const arr = () => { const t = new THREE.WebGLArrayRenderTarget(size, size, N, { depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: true }); t.texture.anisotropy = 4; return t; }, A = arr(), B = arr(), buf = new Uint8Array(64 * 64 * 4), old = r.getRenderTarget(), mean = [], sh = r.shadowMap.needsUpdate; r.shadowMap.needsUpdate = false;
+  const arr = () => { const t = new THREE.WebGLArrayRenderTarget(size, size, N, { depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: true }); t.texture.anisotropy = 4; return t; }, A = arr(), B = arr(), buf = new Uint8Array(64 * 64 * 4);
   const pass = (m, t, k = 0) => { q.material = m; r.setRenderTarget(t, k); r.render(scene, cam); }, D = dm.uniforms;
   const measure = () => { D.mode.value = 0; pass(dm, small); r.readRenderTargetPixels(small, 0, 0, 64, 64, buf); let s = 0; for (let i = 0; i < buf.length; i += 4) s += buf[i] * .2126 + buf[i + 1] * .7152 + buf[i + 2] * .0722; return s / (64 * 64) / 255 * 2; };
-  for (let k = 0; k < N; k++) { L.value = k; D.gain.value = 1; pass(hm, hr); let g = 1; for (let i = 0; i < 2; i++) { g *= ALBEDO[k] / Math.max(1e-3, measure()); D.gain.value = g; } mean.push(measure()); for (const [t, m] of [[A, 1], [B, 2]]) { D.mode.value = m; t.texture.generateMipmaps = k === N - 1; pass(dm, t, k); } }
-  r.setRenderTarget(old); r.shadowMap.needsUpdate = sh; for (const t of [hr, small, hm, dm, q.geometry]) t.dispose(); return { A: A.texture, B: B.texture, mean };
+  const guard = f => { const old = r.getRenderTarget(), sh = r.shadowMap.needsUpdate; r.shadowMap.needsUpdate = false; try { return f(); } finally { r.setRenderTarget(old); r.shadowMap.needsUpdate = sh; } };
+  const G = GAIN[size], paint = () => { for (let k = 0; k < N; k++) { L.value = k; D.gain.value = G[k]; pass(hm, hr); for (const [t, m] of [[A, 1], [B, 2]]) { D.mode.value = m; t.texture.generateMipmaps = k === N - 1; pass(dm, t, k); } } };
+  const free = () => { for (const t of [hr, small, hm, dm, q.geometry]) t.dispose(); };
+  const compiled = guard(() => { const s2 = new THREE.Scene().add(new THREE.Mesh(q.geometry, hm), new THREE.Mesh(q.geometry, dm)); r.setRenderTarget(hr); return compile(r, s2, cam); });
+  return { A: A.texture, B: B.texture, draw: async () => { await compiled; guard(paint); free(); }, check: () => { const c = guard(() => G.map((g, k) => { L.value = k; pass(hm, hr); D.gain.value = 1; const m = measure(); D.gain.value = g; return { mean: measure(), gain: ALBEDO[k] / m }; })); free(); return c; } };
 }
+// Shader übersetzen, ohne auf sie zu warten; das Versprechen ist erfüllt, wenn sie bereit sind
+export async function compile(r, scene, cam, target = null) { if (r.extensions.has('KHR_parallel_shader_compile')) await Promise.race([r.compileAsync(scene, cam, target), new Promise(ok => setTimeout(ok, 20000))]); /* nie ewig warten */ else r.compile(scene, cam, target); }

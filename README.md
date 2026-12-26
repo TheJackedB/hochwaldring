@@ -15,6 +15,8 @@
 - `node test/navi.cjs` prüft Navi, Ideallinie, Ansagen und die Scheinwerfer in der Cockpit-Sicht
 - `node test/fps.cjs` prüft FPS-Anzeige und automatische Anpassung an die Bildrate
 - `node test/update.cjs` prüft, dass Besucher mit altem Browser-Cache die neue Version bekommen
+- `node test/load.cjs [andere Fassung]` misst die Ladezeit und prüft, dass Losfahren nicht stockt
+- Nach einem Update von three.js: `node tools/vendor.mjs` (der Browser lädt `vendor/three.min.js`)
 - Nach jeder Änderung an `js/` oder `index.html`: `npm run version-stamp`, sonst mischen Browser alte und neue Dateien (`npm test` prüft das)
 
 ## Online-Rennen
@@ -48,6 +50,7 @@ Test: `node test/online.cjs` (Anleitung im Dateikopf).
 | `js/weather.js` | Wetter, Grip (`WEATHER`), Pfützenkarte |
 | `js/gfx.js` | Boden- und Bauteilshader, Nässe- und Schnee-Shader, Spiegelungen, Niederschlag |
 | `js/engine.js`, `js/flames.js` | Motorklang je Auto, Auspuffflammen und wann es knallt |
+| `js/fast.js` | Schnellere, bitgleiche Fassungen von three.js-Funktionen für den Weltbau |
 | `js/audio.js` | Motor, Reifen, Regen, Schneewind; alles berechnet, keine Tondateien |
 | `js/mixer.js` | Tonregler in Menü und Pause, Geräuschgruppen (`GROUPS`) |
 | `js/navi.js` | Navi: Kurvenerkennung, Karte in Fahrtrichtung, Ideallinie, Sprachansage |

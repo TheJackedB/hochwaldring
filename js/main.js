@@ -13,6 +13,7 @@ import { buildWorld, Effects } from './world.js';
 import { Sound } from './audio.js';
 import { mixer, gain } from './mixer.js';
 import { SpeedBlur } from './speedfx.js';
+import { compile } from './pbr.js';
 import { UltraPost } from './ultra.js';
 import { UltraFx } from './ultrafx.js';
 import { RearView } from './rearview.js';
@@ -31,11 +32,12 @@ const PACE = [[.8, .82, .84, .86, .88], [.88, .9, .915, .93, .945], [.955, .97, 
 const career = new Career(store.get('career', null), d => store.set('career', d)); if (!store.get('career', null)) career.commit();
 document.title = `${TRACK.name}, Hochwaldring Rennsimulation`; $('load').textContent = `${TRACK.name} wird gebaut …`;
 
-await new Promise(r => setTimeout(r, 30));
+// Schrift für Schilder und Startnummern abwarten, aber nicht lange
+await Promise.race([Promise.all([document.fonts?.load('800 20px Saira'), new Promise(r => setTimeout(r, 20))]), new Promise(r => setTimeout(r, 400))]).catch(() => { });
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' }); }
 catch (e) { $('load').textContent = 'Dein Browser stellt kein WebGL bereit. Bitte Hardwarebeschleunigung aktivieren.'; throw e; }
-renderer.toneMapping = THREE.ACESFilmicToneMapping; /* Belichtung setzt js/light.js */ renderer.shadowMap.enabled = true;
+renderer.debug.checkShaderErrors = !!window.__test; /* Fehlerprotokolle abzufragen hält das Laden an */ renderer.toneMapping = THREE.ACESFilmicToneMapping; /* Belichtung setzt js/light.js */ renderer.shadowMap.enabled = true;
 const T = buildTrack(), scene = new THREE.Scene(), world = buildWorld(scene, renderer, T, !(store.get('set', {}).gfxV && +store.get('set', {}).gfx < 2) /* Niedrig und Mittel laden kleinere Oberflächen */), fx = new Effects(scene), mirror = new Mirror(), cube = new CarCube(), precip = new Precip(scene), blur = new SpeedBlur(renderer, world.light.air), rear = new RearView(renderer), cam = new THREE.PerspectiveCamera(60, 1, .15, 9000), snd = new Sound(5);
 cam.layers.enable(1); cam.layers.enable(3); cam.layers.enable(4); renderer.shadowMap.autoUpdate = false; const wx = { type: 'dry', level: 0 };
 // Bildfläche höchstens 5 Mio. Bildpunkte. Wie fein die Szene darin gerechnet wird, regelt pace() nach der Bildrate
@@ -356,7 +358,14 @@ function frame(now) {
   render(dt, clamp(acc / DT, 0, 1));
   if (state === 'drive') { pace(raw * 1000); showFps(raw * 1000); }
 }
-// Detailmodelle und Shader aller Autos vorab fertigstellen, sonst stockt das Bild, sobald ein Gegner zum ersten Mal nah kommt
-const ready = (async () => { for (const c of cars) { c.view.setNear(true); c.view.setNear(false); await new Promise(r => setTimeout(r)); } const t = (ultra ?? blur).rt; renderer.setRenderTarget(t); const p = renderer.extensions.has('KHR_parallel_shader_compile') ? renderer.compileAsync(scene, cam) : renderer.compile(scene, cam); renderer.setRenderTarget(null); await p; })().catch(() => { });
-setup(); show('menu'); lobbyUi(); $('load').remove(); { let t = 'race', code = null; try { t = sessionStorage.getItem('hochwald.tab') ?? t; code = sessionStorage.getItem('hochwald.rejoin'); sessionStorage.removeItem('hochwald.rejoin'); } catch { } openTab(tabs.some(b => b.dataset.tab === t) ? t : 'race'); if (code) { openTab('race'); $('m-online').checked = true; $('ncode').value = code; connect(cleanCode(code)); } else invite(); } window.__game = { navi, career, status, goTrack, tick, render, cars, T, begin, put, wx, applyWeather, ultra: () => ultra, ufx, flames, snd, setCar, world, U, SUN, blur, ready, pace, showFps, get lv() { return lv; }, set lv(v) { lv = v; }, get tier() { return quality; }, quality: applyTier, get net() { return net; }, get active() { return active; }, get state() { return state; }, get clock() { return clock; }, set, scene, renderer, keys, look, cam, lod: (c, s) => { lod(c.position); world.nearTrees(true); if (s != null) { world.plants(c.position, s, quality, true); } } };
-requestAnimationFrame(frame);
+// Das Menü ist sofort bedienbar, das Bild folgt, sobald alles dafür übersetzt ist. Alle Shader zugleich in Auftrag geben und warten:
+// ein Zeichnen vorher würde sie einzeln nacheinander übersetzen und die Seite so lange einfrieren.
+const target = () => (ultra ?? blur).rt, prepare = o => { const old = renderer.getRenderTarget(); renderer.setRenderTarget(target()); const p = compile(renderer, o, cam, o === scene ? null : scene); renderer.setRenderTarget(old); return p; };
+async function launch() {
+  me.view.setNear(true); me.view.setNear(false); await Promise.all([prepare(scene), ultra?.warm(), world.surfaces.draw()]);
+  $('load').remove(); last = performance.now(); requestAnimationFrame(frame);
+  // Gegner: Detailmodelle und Shader im Hintergrund, sonst stockt das Bild, sobald einer zum ersten Mal nah kommt
+  for (const c of cars.slice(1)) { await new Promise(r => setTimeout(r, window.__test ? 0 : 60)); c.view.setNear(true); c.view.setNear(false); await prepare(c.view.root); }
+  if (!window.__test) await snd.prepare([set.car, ...CARS.map(c => c.id)]);
+}
+setup(); show('menu'); lobbyUi(); $('gl').after($('load')); /* hinter das Menü */ { let t = 'race', code = null; try { t = sessionStorage.getItem('hochwald.tab') ?? t; code = sessionStorage.getItem('hochwald.rejoin'); sessionStorage.removeItem('hochwald.rejoin'); } catch { } openTab(tabs.some(b => b.dataset.tab === t) ? t : 'race'); if (code) { openTab('race'); $('m-online').checked = true; $('ncode').value = code; connect(cleanCode(code)); } else invite(); } const ready = launch().catch(e => { console.error(e); }); if (window.__test) await ready; window.__game = { navi, career, status, goTrack, tick, render, cars, T, begin, put, wx, applyWeather, ultra: () => ultra, ufx, flames, snd, setCar, world, U, SUN, blur, ready, pace, showFps, get lv() { return lv; }, set lv(v) { lv = v; }, get tier() { return quality; }, quality: applyTier, get net() { return net; }, get active() { return active; }, get state() { return state; }, get clock() { return clock; }, set, scene, renderer, keys, look, cam, lod: (c, s) => { lod(c.position); world.nearTrees(true); if (s != null) { world.plants(c.position, s, quality, true); } } };

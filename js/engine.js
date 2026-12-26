@@ -15,10 +15,12 @@ export function engineLoop(c, e, rpm, load, cycles = 26) {
   const sr = c.sampleRate, per = 120 / rpm, n = Math.round(per * cycles * sr), b = c.createBuffer(2, n, sr), out = [b.getChannelData(0), b.getChannelData(1)], N = e.bank.length, w = 2 * Math.PI / sr, cyl = e.bank.map(() => 1 + (Math.random() * 2 - 1) * e.rough);
   // Schubbetrieb: weicher, unregelmäßiger, dafür mehr Nachgrollen
   const rings = e.ring.map(([f, tau, a], i) => ({ f: f * w, dec: Math.exp(-1000 / (tau * (load ? 1 : 1.35) * sr)), a: a * (load ? 1 : 1 / (1 + i * .7)) })), len = Math.min(n, Math.round(.07 * sr)), stray = load ? e.rough * 1.1 : e.rough * 2.6;
+  // Die Eigentöne klingen bei jedem Stoß gleich aus: einmal berechnen, nur Stärke, Lage und Zischen wechseln
+  const tone = new Float64Array(len), hiss = e.noise * (load ? 1.6 : .7), nd = Math.exp(-1000 / (2.6 * sr)); { const st = rings.map(() => 1); for (let i = 0; i < len; i++) { let v = 0; for (let m = 0; m < rings.length; m++) { const r = rings[m]; v += st[m] * r.a * Math.sin(r.f * i); st[m] *= r.dec; } tone[i] = v; } }
   for (let k = 0; k < cycles * N; k++) {
     const j = k % N, side = e.bank[j], amp = cyl[j] * e.side[side] * (1 + (Math.random() * 2 - 1) * stray), at = Math.round((k / N * per + side * e.lag + (Math.random() - .5) * per / N * .02) * sr), pan = side ? [.62, 1] : [1, .62];
-    let nz = 0, ne = 1; const nd = Math.exp(-1000 / (2.6 * sr)), st = rings.map(r => 1);
-    for (let i = 0; i < len; i++) { let v = 0; for (let m = 0; m < rings.length; m++) { const r = rings[m]; v += st[m] * r.a * Math.sin(r.f * i); st[m] *= r.dec; } nz += (Math.random() * 2 - 1 - nz) * .55; v += nz * ne * e.noise * (load ? 1.6 : .7); ne *= nd; v *= amp * Math.min(1, i / 14); const q = (at + i + n) % n; out[0][q] += v * pan[0]; out[1][q] += v * pan[1]; }
+    let nz = 0, ne = 1, q = (at + n) % n; const [L, R] = out, [pl, pr] = pan;
+    for (let i = 0; i < len; i++) { nz += (Math.random() * 2 - 1 - nz) * .55; let v = tone[i] + nz * ne * hiss; ne *= nd; v *= amp * (i < 14 ? i / 14 : 1); L[q] += v * pl; R[q] += v * pr; if (++q === n) q = 0; }
   }
   // Gleichanteil weg, verzerren, auf gleiche Lautheit bringen
   for (const d of out) { let m = 0, s = 0; for (const v of d) m += v; m /= n; for (const v of d) s += (v - m) ** 2; const g = 1 / Math.sqrt(s / n), dr = load ? e.drive * 1.7 : e.drive * .8; s = 0; for (let i = 0; i < n; i++) { d[i] = Math.tanh((d[i] - m) * g * dr * .6); s += d[i] ** 2; } const k = .32 / Math.sqrt(s / n); for (let i = 0; i < n; i++) d[i] *= k; }

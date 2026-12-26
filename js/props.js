@@ -4,10 +4,13 @@ import { rng } from './rand.js';
 import { LAYER } from './pbr.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const CON = LAYER.concrete, MET = LAYER.metal, WOOD = LAYER.wood, PAINT = 20 + MET, PLASTER = 20 + CON, W = 0xffffff;
+const NM = new THREE.Matrix3(), COL = new THREE.Color();
 // Sammelt viele Körper in einem Netz: Farbe je Ecke, ml nennt die Oberfläche
 export class Batch {
   p = []; n = []; c = []; m = [];
-  add(g, m, color, ml = PAINT) { g = g.index ? g.toNonIndexed() : g; const v = V(), nm = new THREE.Matrix3().getNormalMatrix(m), col = new THREE.Color(color), P = g.attributes.position, Q = g.attributes.normal; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m); this.p.push(v.x, v.y, v.z); v.fromBufferAttribute(Q, i).applyMatrix3(nm).normalize(); this.n.push(v.x, v.y, v.z); this.c.push(col.r, col.g, col.b); this.m.push(ml); } }
+  add(g, m, color, ml = PAINT) { g = g.index ? g.toNonIndexed() : g; const e = m.elements, f = NM.getNormalMatrix(m).elements, { r, g: gr, b } = COL.set(color), P = g.attributes.position.array, Q = g.attributes.normal.array, op = this.p, on = this.n, oc = this.c, om = this.m;
+    for (let i = 0; i < P.length; i += 3) { let x = P[i], y = P[i + 1], z = P[i + 2]; op.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]); x = Q[i]; y = Q[i + 1]; z = Q[i + 2];
+      const X = f[0] * x + f[3] * y + f[6] * z, Y = f[1] * x + f[4] * y + f[7] * z, Z = f[2] * x + f[5] * y + f[8] * z, l = 1 / (Math.sqrt(X * X + Y * Y + Z * Z) || 1); on.push(X * l, Y * l, Z * l); oc.push(r, gr, b); om.push(ml); } }
   geo() { const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', this.p, 3], ['normal', this.n, 3], ['color', this.c, 3], ['ml', this.m, 1]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); return g; }
 }
 export const at = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(x, y, z), box = (w, h, d) => new THREE.BoxGeometry(w, h, d);

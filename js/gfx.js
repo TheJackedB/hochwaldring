@@ -29,14 +29,14 @@ function surface(size, draw, relief, rough) {
   const tile = (x, y, r, f) => { for (const a of [0, -size, size]) for (const b of [0, -size, size]) if (x + a > -r && x + a < size + r && y + b > -r && y + b < size + r) f(x + a, y + b); };
   draw(g, size, tile); const d = g.getImageData(0, 0, size, size).data, h = new Float32Array(size * size), n = new Uint8Array(size * size * 4), ro = new Uint8Array(size * size * 4), m = size - 1;
   for (let i = 0; i < h.length; i++) h[i] = (d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11) / 255;
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const i = y * size + x, dx = (h[y * size + ((x + 1) & m)] - h[y * size + ((x - 1) & m)]) * relief, dy = (h[((y + 1) & m) * size + x] - h[((y - 1) & m) * size + x]) * relief, l = 1 / Math.hypot(dx, dy, 1), r = Math.min(255, Math.max(0, (rough[0] + (rough[1] - rough[0]) * h[i]) * 255)); n.set([(-dx * l * .5 + .5) * 255, (dy * l * .5 + .5) * 255, (l * .5 + .5) * 255, 255], i * 4); ro.set([255, r, 0, 255], i * 4); }
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const i = y * size + x, dx = (h[y * size + ((x + 1) & m)] - h[y * size + ((x - 1) & m)]) * relief, dy = (h[((y + 1) & m) * size + x] - h[((y - 1) & m) * size + x]) * relief, l = 1 / Math.hypot(dx, dy, 1), r = Math.min(255, Math.max(0, (rough[0] + (rough[1] - rough[0]) * h[i]) * 255)); const k = i * 4; n[k] = (-dx * l * .5 + .5) * 255; n[k + 1] = (dy * l * .5 + .5) * 255; n[k + 2] = (l * .5 + .5) * 255; n[k + 3] = ro[k] = ro[k + 3] = 255; ro[k + 1] = r; }
   const mk = a => { const t = wrap(new THREE.DataTexture(a, size, size)); t.flipY = false; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; };
   const map = wrap(new THREE.CanvasTexture(c)); map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; return { map, normalMap: mk(n), roughnessMap: mk(ro) };
 }
 // Ausgestanzte Texturen: Farbe der leeren Pixel angleichen, sonst dunkle Säume
 function cutout(w, h, draw, fill) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); draw(g, w, h); const d = g.getImageData(0, 0, w, h).data, o = new Uint8Array(w * h * 4);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = (y * w + x) * 4, b = ((h - 1 - y) * w + x) * 4, A = d[a + 3]; if (A < 40) o.set([...fill, A], b); else o.set([d[a], d[a + 1], d[a + 2], Math.min(255, A * 1.4)], b); }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = (y * w + x) * 4, b = ((h - 1 - y) * w + x) * 4, A = d[a + 3]; if (A < 40) { o[b] = fill[0]; o[b + 1] = fill[1]; o[b + 2] = fill[2]; o[b + 3] = A; } else { o[b] = d[a]; o[b + 1] = d[a + 1]; o[b + 2] = d[a + 2]; o[b + 3] = Math.min(255, A * 1.4); } }
   const t = new THREE.DataTexture(o, w, h); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true; return t;
 }
 // Laub und Gras: rgb(...) aus Grundfarbe mal Helligkeit
