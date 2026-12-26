@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<!-- version --><meta name="version" content="01f5327d3b"><script type="importmap">{"imports":{"./js/ai.js":"./js/ai.js?v=01f5327d3b","./js/audio.js":"./js/audio.js?v=01f5327d3b","./js/carmodel.js":"./js/carmodel.js?v=01f5327d3b","./js/carshape.js":"./js/carshape.js?v=01f5327d3b","./js/gfx.js":"./js/gfx.js?v=01f5327d3b","./js/m2.js":"./js/m2.js?v=01f5327d3b","./js/main.js":"./js/main.js?v=01f5327d3b","./js/net.js":"./js/net.js?v=01f5327d3b","./js/photo.js":"./js/photo.js?v=01f5327d3b","./js/physics.js":"./js/physics.js?v=01f5327d3b","./js/plants.js":"./js/plants.js?v=01f5327d3b","./js/rand.js":"./js/rand.js?v=01f5327d3b","./js/rearview.js":"./js/rearview.js?v=01f5327d3b","./js/speedfx.js":"./js/speedfx.js?v=01f5327d3b","./js/track.js":"./js/track.js?v=01f5327d3b","./js/ultra.js":"./js/ultra.js?v=01f5327d3b","./js/ultrafx.js":"./js/ultrafx.js?v=01f5327d3b","./js/weather.js":"./js/weather.js?v=01f5327d3b","./js/world.js":"./js/world.js?v=01f5327d3b"}}</script><!-- /version -->
+<!-- version --><meta name="version" content="80a21ebaaf"><script type="importmap">{"imports":{"./js/ai.js":"./js/ai.js?v=80a21ebaaf","./js/audio.js":"./js/audio.js?v=80a21ebaaf","./js/carmodel.js":"./js/carmodel.js?v=80a21ebaaf","./js/carshape.js":"./js/carshape.js?v=80a21ebaaf","./js/gfx.js":"./js/gfx.js?v=80a21ebaaf","./js/m2.js":"./js/m2.js?v=80a21ebaaf","./js/main.js":"./js/main.js?v=80a21ebaaf","./js/net.js":"./js/net.js?v=80a21ebaaf","./js/photo.js":"./js/photo.js?v=80a21ebaaf","./js/physics.js":"./js/physics.js?v=80a21ebaaf","./js/plants.js":"./js/plants.js?v=80a21ebaaf","./js/rand.js":"./js/rand.js?v=80a21ebaaf","./js/rearview.js":"./js/rearview.js?v=80a21ebaaf","./js/speedfx.js":"./js/speedfx.js?v=80a21ebaaf","./js/track.js":"./js/track.js?v=80a21ebaaf","./js/ultra.js":"./js/ultra.js?v=80a21ebaaf","./js/ultrafx.js":"./js/ultrafx.js?v=80a21ebaaf","./js/weather.js":"./js/weather.js?v=80a21ebaaf","./js/world.js":"./js/world.js?v=80a21ebaaf"}}</script><!-- /version -->
 <script>
 // Liegt auf dem Server eine neuere Version, Seite einmal frisch laden (GitHub Pages erlaubt Browsern 10 Minuten alten Stand)
 fetch(location.pathname, { cache: 'reload' }).then(r => r.ok ? r.text() : '').then(t => {
@@ -44,7 +44,7 @@ fieldset{border:0;padding:0;margin:0}legend{padding:0;margin-bottom:6px;font-wei
 #hud{--s:1;--mw:max(150px,min(460px*var(--s),34vw*var(--s),100vw - 420px*var(--s) - 80px));position:fixed;inset:0;pointer-events:none;color:#fff;font-variant-numeric:tabular-nums}
 #hud>*{position:absolute}.plate{background:#14181ce0;border-radius:6px;padding:9px 14px}
 #times,#board,#map,#dash{transform:scale(var(--s))}#times{transform-origin:0 0}#board{transform-origin:100% 0}#map{transform:scale(var(--map,1));transform-origin:0 100%}#dash{transform-origin:100% 100%}
-#times{left:16px;top:16px;width:204px}#times b{display:block;font-size:30px;font-weight:800;line-height:1.1}#times div{display:flex;justify-content:space-between}#times .bad{color:#ff8d84}
+#times{left:16px;top:16px;width:204px}#times b{display:block;font-size:30px;font-weight:800;line-height:1.1}#times div{display:flex;justify-content:space-between}#times div[hidden]{display:none}#times .bad{color:#ff8d84}
 #mirror{left:50%;top:12px;transform:translateX(-50%);width:var(--mw);aspect-ratio:4;border-radius:10px;box-shadow:0 0 0 4px #14181c,0 3px 14px #0008}#mirror:not([hidden])~#delta{top:calc(var(--mw)/4 + 26px)}
 #delta{left:50%;top:16px;transform:translateX(-50%) scale(var(--s));transform-origin:50% 0;font-size:26px;font-weight:800;min-width:120px;text-align:center}.plus{background:#a91812!important}.minus{background:#1c6b34!important}
 #board{right:16px;top:16px;width:210px;padding:6px 0;margin:0;list-style:none}#board li{display:grid;grid-template-columns:24px 1fr auto;gap:4px;padding:2px 12px}#board .me{background:#fff;color:var(--ink);font-weight:600}
@@ -63,7 +63,7 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,t
 <body>
 <canvas id="gl"></canvas>
 <div id="hud" hidden>
-  <div id="times" class="plate"><span id="lapno"></span><b id="cur">0:00.000</b><div><span>Letzte</span><span id="last">–</span></div><div><span>Beste</span><span id="best">–</span></div></div>
+  <div id="times" class="plate"><span id="lapno"></span><b id="cur">0:00.000</b><div><span>Letzte</span><span id="last">–</span></div><div><span>Beste</span><span id="best">–</span></div><div id="fpsrow"><span>FPS</span><span id="fpsv">–</span></div></div>
   <div id="mirror" role="img" aria-label="Rückspiegel" hidden></div>
   <div id="delta" class="plate" hidden></div>
   <ol id="board" class="plate"></ol>
@@ -93,7 +93,7 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,t
     <p class="fine">Die Spieler verbinden sich direkt miteinander und sehen dabei technisch gegenseitig ihre IP-Adresse. Den Aufbau vermittelt der öffentliche Dienst PeerJS.</p>
   </div>
   <button class="go" id="start">Losfahren</button>
-  <fieldset><legend>Fahrhilfen</legend><div class="aids"><label><input type="checkbox" id="abs" checked>ABS</label><label><input type="checkbox" id="tc" checked>Traktionskontrolle</label><label><input type="checkbox" id="auto" checked>Automatik</label><label><input type="checkbox" id="steerAid" checked>Gegenlenkhilfe</label><label><input type="checkbox" id="esp" checked>ESP</label><label><input type="checkbox" id="blur" checked>Tempo-Effekte</label><label><input type="checkbox" id="mir" checked>Rückspiegel</label></div></fieldset>
+  <fieldset><legend>Fahrhilfen</legend><div class="aids"><label><input type="checkbox" id="abs" checked>ABS</label><label><input type="checkbox" id="tc" checked>Traktionskontrolle</label><label><input type="checkbox" id="auto" checked>Automatik</label><label><input type="checkbox" id="steerAid" checked>Gegenlenkhilfe</label><label><input type="checkbox" id="esp" checked>ESP</label><label><input type="checkbox" id="blur" checked>Tempo-Effekte</label><label><input type="checkbox" id="mir" checked>Rückspiegel</label><label><input type="checkbox" id="fps" checked>FPS-Anzeige</label></div></fieldset>
   <fieldset><legend>Lack</legend><div class="sw" id="sw"></div></fieldset>
   <fieldset><legend>Grafik</legend><div class="seg"><label><input type="radio" name="gfx" id="g-0" value="0"><span>Niedrig</span></label><label><input type="radio" name="gfx" id="g-1" value="1"><span>Mittel</span></label><label><input type="radio" name="gfx" id="g-2" value="2" checked><span>Hoch</span></label><label><input type="radio" name="gfx" id="g-3" value="3"><span>Ultra</span></label></div></fieldset>
   <label class="vol">Lautstärke <input type="range" id="vol" min="0" max="100" value="60"></label>

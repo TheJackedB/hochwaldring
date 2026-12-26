@@ -13,9 +13,9 @@ export class SpeedBlur {
       }` });
     this.scene = new THREE.Scene(); const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.m); q.frustumCulled = false; this.scene.add(q); this.cam = new THREE.Camera(); this.v = new THREE.Vector2();
   }
-  render(scene, cam, amount, drops = 0, time = 0) {
+  render(scene, cam, amount, drops = 0, time = 0, scale = 1) {
     const r = this.r; 
-    r.getDrawingBufferSize(this.v); if (this.rt.width !== this.v.x || this.rt.height !== this.v.y) this.rt.setSize(this.v.x, this.v.y);
+    r.getDrawingBufferSize(this.v); const w = Math.round(this.v.x * scale), h = Math.round(this.v.y * scale); if (this.rt.width !== w || this.rt.height !== h) this.rt.setSize(w, h);
     this.m.uniforms.a.value = amount; this.m.uniforms.drops.value = drops; this.m.uniforms.time.value = time; r.setRenderTarget(this.rt); r.render(scene, cam); r.setRenderTarget(null); r.render(this.scene, this.cam);
   }
 }
