@@ -120,7 +120,7 @@ export function buildMap() {
   const r = rng(77), towers = [], houses = [], solid = new Map(), block = (o, R) => { for (let a = Math.floor((o.x - R) / 32); a <= Math.floor((o.x + R) / 32); a++) for (let b = Math.floor((o.z - R) / 32); b <= Math.floor((o.z + R) / 32); b++) put(solid, key(a, b), o); };
   const mid = [CITY.x0 + CITY.step * 4, CITY.n0 + CITY.step * 3.5];
   for (let i = 0; i < CITY.nx - 1; i++) for (let j = 0; j < CITY.ny - 1; j++) { if ((i === 3 || i === 4) && (j === 2 || j === 3)) continue; const a = CITY.x0 + i * CITY.step, b = CITY.n0 + j * CITY.step, G0 = CITY.step / 2 - 13;
-    for (let u = 0; u < 4; u++) for (let v = 0; v < 4; v++) { if (u % 3 && v % 3) continue; if (r() < .05) continue; const p = G0 / 2, w = p - 3 - r() * 7, l = p - 3 - r() * 7, side = (k, s) => (k - 1.5) * p + (k === 0 ? 1 : k === 3 ? -1 : 0) * -(p - s) / 2, e = a + CITY.step / 2 + side(u, w), n = b + CITY.step / 2 + side(v, l), core = Math.exp(-((e - mid[0]) ** 2 + (n - mid[1]) ** 2) / 2.6e5), t = { x: -e, z: n, y: CITY.y, w, l, h: 12 + r() ** 2 * 26 + core * (22 + r() ** 2 * 125), s: r(), c: [0x8a8d92, 0x6f6a66, 0xa39a8c, 0x5a626c, 0x7d5f52, 0xb9ad9c][r() * 6 | 0] }; towers.push(t); block({ x: t.x, z: t.z, w: w / 2, l: l / 2, c: 1, s: 0 }, 45); } }
+    for (let u = 0; u < 4; u++) for (let v = 0; v < 4; v++) { if (u % 3 && v % 3) continue; if (r() < .05) continue; const p = G0 / 2, w = p - 3 - r() * 7, l = p - 3 - r() * 7, side = (k, s) => (k - 1.5) * p + (k === 0 ? 1 : k === 3 ? -1 : 0) * -(p - s) / 2, e = a + CITY.step / 2 + side(u, w), n = b + CITY.step / 2 + side(v, l), core = Math.exp(-((e - mid[0]) ** 2 + (n - mid[1]) ** 2) / 2.6e5), t = { x: -e, z: n, y: CITY.y, w, l, h: 12 + r() ** 2 * 26 + core * (22 + r() ** 2 * 125), s: r(), c: r(), fx: u === 0 ? 1 : u === 3 ? -1 : 0, fz: v === 0 ? -1 : v === 3 ? 1 : 0, b: i * 10 + j }; towers.push(t); /* fx, fz: Seiten zur Straße */ block({ x: t.x, z: t.z, w: w / 2, l: l / 2, c: 1, s: 0 }, 45); } }
   for (const id in VILLAGES) for (const [e, dir] of nodes[id].out) for (let s = 34; s < Math.min(330, e.L / 2 - 20); s += 25) for (const side of [-1, 1]) {
     if (r() < .16 + s / 900) continue; const i = clamp(Math.round((dir > 0 ? s : e.L - s) / e.ds), 0, e.n - 1), lat = side * (e.half + 11 + r() * 6), x = e.x[i] + e.tz[i] * lat, z = e.z[i] - e.tx[i] * lat; land(x, z); if (O.d < 6.5 || houses.some(h => (h.x - x) ** 2 + (h.z - z) ** 2 < 400)) continue;
     const yaw = Math.atan2(e.tx[i], e.tz[i]) + (side > 0 ? Math.PI : 0), w = 5.5, l = 6.2; houses.push({ x, z, y: O.h, yaw, k: r() * 4 | 0, id }); block({ x, z, w, l, c: Math.cos(yaw), s: Math.sin(yaw) }, 12); }
@@ -128,6 +128,15 @@ export function buildMap() {
 
   // Laternen in der Stadt, abwechselnd links und rechts
   const lamps = []; for (const e of edges) if (e.kind === 'city') for (let s = 30, q = e.id % 2 ? 1 : -1; s < e.L - 24; s += 38, q = -q) { const i = Math.round(s / e.ds), lat = q * (e.half + 1), x = e.x[i] + e.tz[i] * lat, z = e.z[i] - e.tx[i] * lat; lamps.push({ x, z, y: e.y[i], yaw: Math.atan2(e.tx[i], e.tz[i]) + (q > 0 ? Math.PI : 0), e: e.id }); block({ x, z, r: .13 }, 4); }
+
+  // Straßenbäume und parkende Autos. Erst nach Bonustafeln und Schanzen aufstellen (furnish), sonst verschieben sich deren Plätze und Spielstände
+  const parked = [], street = new Map(); function furnish() {
+    const r = rng(4242); for (const e of edges) if (e.kind === 'city') for (const q of [1, -1]) {
+      const P = (s, lat) => { const i = Math.round(s / e.ds); return { x: e.x[i] + e.tz[i] * lat, z: e.z[i] - e.tx[i] * lat, y: e.y[i], yaw: Math.atan2(e.tx[i], e.tz[i]) }; };
+      for (let s = 32; s < e.L - 30; s += 6.6) if (r() < .24) { const o = P(s, q * 6.15); o.k = r() * 2.3 | 0; o.v = r(); if (q > 0) o.yaw += Math.PI; parked.push(o); block({ x: o.x, z: o.z, w: .9, l: 2.2, c: Math.cos(o.yaw), s: Math.sin(o.yaw) }, 6); }
+      for (let s = 49; s < e.L - 40; s += 38) { const o = P(s, q * 8.1), k = key(Math.floor(o.x / CELL), Math.floor(o.z / CELL)); put(street, k, { x: o.x, z: o.z, y: o.y - .1, k: 0, s: .42 + r() * .16, h: 1.15, r: r() * 6.28 }); }
+    } trees.clear();
+  }
 
   // ---------- Bäume je Feld von 64 m, immer gleich gewürfelt; dieselbe Liste dient Grafik und Aufprall
   const trees = new Map();
@@ -137,7 +146,7 @@ export function buildMap() {
       const x = X + r() * CELL, z = Z + r() * CELL, q = r(), v = r(), s = r(), f = n % 4 ? mid : wood(x, z, base(x, z)); if (q > f * .92 + .012) continue; const h = land(x, z), d = O.d; if (d < 5 || h > 505 || h < LAKE.y + 1.2) continue; if (d > 25 && Math.abs(land(x + 4, z) - h) + Math.abs(land(x, z + 4) - h) > 6.5) continue;
       const near = solid.get(key(Math.floor(x / 32), Math.floor(z / 32))); if (near?.some(o => o.w && Math.hypot(o.x - x, o.z - z) < 14)) continue; const con = noise(x * .004 + 40, z * .004) * .7 + h / 620 + v * .3 > .72; out.push({ x, z, y: h - .25, k: con ? (v > .5 ? 3 : 1) : (v > .7 ? 2 : 0), s: .8 + s * .55, h: .9 + v * .28, r: q * 60 % 6.28 }); }
     if (cityD(-X - 32, Z + 32) < -CITY.step) { const cx = -(CITY.x0 + CITY.step * 4), cz = CITY.n0 + CITY.step * 3; for (let n = 0; n < 9; n++) { const x = X + r() * CELL, z = Z + r() * CELL; if (Math.max(Math.abs(x - cx), Math.abs(z - cz)) < CITY.step - 22) out.push({ x, z, y: CITY.y - .3, k: r() > .5 ? 0 : 2, s: .7 + r() * .4, h: 1, r: r() * 6.28 }); } }
-    trees.set(k, out); return out;
+    const row = street.get(k); if (row) out.push(...row); trees.set(k, out); return out;
   }
   // Feste Hindernisse um einen Punkt
   function solids(x, z) { const l = [], a = solid.get(key(Math.floor(x / 32), Math.floor(z / 32))); if (a) l.push(...a); const i = Math.floor(x / CELL), j = Math.floor(z / CELL), u = x / CELL - i < .5 ? -1 : 1, v = z / CELL - j < .5 ? -1 : 1; for (const p of [i, i + u]) for (const q of [j, j + v]) for (const t of treesIn(p, q)) if (Math.abs(t.x - x) < 5 && Math.abs(t.z - z) < 5) l.push({ x: t.x, z: t.z, r: .3 * t.s }); return l; }
@@ -154,5 +163,5 @@ export function buildMap() {
     const { e, i } = nearest(x, z), n = nodes[to]; let best = null; for (const [o, d] of [[e.b, 1], [e.a, -1]]) { const p = o === n ? [] : path(o.id, to); if (!p) continue; const own = [e, d, i, d > 0 ? e.n - 1 : 0], c = (d > 0 ? e.L - i * e.ds : i * e.ds) / (e.v || 25) + p.reduce((s, [q]) => s + q.L / (q.v || 25), 0); if (!best || c < best.c) best = { c, p: [own, ...p] }; } return best && points(best.p);
   }
   const length = edges.reduce((s, e) => s + e.L, 0);
-  return { nodes, edges, land, out: O, road, nearest, base, woods, town, towers, houses, churches, lamps, block, treesIn, solids, path, loop, guide, length, noise, fbm };
+  return { nodes, edges, land, out: O, road, nearest, base, woods, town, towers, houses, churches, lamps, parked, furnish, block, treesIn, solids, path, loop, guide, length, noise, fbm };
 }

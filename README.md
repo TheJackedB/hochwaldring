@@ -13,7 +13,7 @@
 - `node test/cars.cjs` prüft Autoauswahl, Wertetabelle, Flammen und Knalle
 - `node test/career.cjs [ordner]` prüft Streckenwechsel, Verdienst, Kauf, Upgrades, Lachgas und Meisterschaft im Browser
 - `node test/navi.cjs` prüft Navi, Ideallinie, Ansagen und die Scheinwerfer in der Cockpit-Sicht
-- `node test/world.cjs [fahrt|rennen|wechsel]` prüft die offene Welt: Navi-Fahrt, Nachladen, Sprünge, Hindernisse, Verkehr, Rennen, Rückkehr
+- `node test/world.cjs [fahrt|rennen|wechsel|stadt]` prüft die offene Welt: Navi-Fahrt, Nachladen, Sprünge, Hindernisse, Verkehr, Rennen, Rückkehr, Stadtleben
 - `node test/fps.cjs` prüft FPS-Anzeige und automatische Anpassung an die Bildrate
 - `node test/update.cjs` prüft, dass Besucher mit altem Browser-Cache die neue Version bekommen
 - `node test/load.cjs [andere Fassung]` misst die Ladezeit und prüft, dass Losfahren nicht stockt
@@ -33,6 +33,8 @@ Test: `node test/online.cjs` (Anleitung im Dateikopf).
 | `js/tracks.js` | Die vier Strecken: Verlauf, Höhen, Landschaft, Sonnenstand. Ein Wechsel lädt die Seite neu |
 | `js/map.js` | Offene Welt „Hochland“: Straßennetz, Gelände, Häuser, Wald, Wegsuche (läuft auch ohne Browser) |
 | `js/open.js` | Zeichnet die offene Welt stückweise rund ums Auto (`stream`) |
+| `js/city.js`, `js/facade.js` | Häuser der Stadt und Dörfer: Bauarten, Gesimse, Balkone, Dächer, Straßenmöbel; Fassaden und Schaufenster im Shader |
+| `js/signals.js`, `js/people.js` | Ampeln mit Zebrastreifen; Fußgänger und Cafégäste, die bei Grün queren und Autos ausweichen |
 | `js/roam.js`, `js/traffic.js` | Freie Fahrt: Fahren im Gelände, Blitzer, Sprünge, Tafeln, Orte, Rennen, Karte; Verkehr |
 | `js/themes.js` | Gelände und Bauten je Landschaft: Tafelberge, Küste, Stadt bei Nacht |
 | `js/career.js`, `js/garage.js` | Karriere: Geld, Level, Preise, Upgrades, Aufgaben, Meisterschaft; Anzeige im Menü |

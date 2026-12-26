@@ -188,6 +188,7 @@ function tick() {
   if (count > 0) { count -= DT; const n = Math.min(5, Math.floor(6 - count + 0)); const want = count <= 0 ? 0 : clamp(Math.floor((6.4 - count)), 0, 5); if (want !== lit) { lit = want; snd.beep(lit ? 520 : 1040, lit ? .18 : .6); world.lights.forEach((l, i) => l.material.color.set(count <= 0 ? 0x30ff60 : i < lit ? 0xff1a10 : 0x220505)); } if (count <= 0) say('Los!', 1.2); }
   else if (state === 'drive') clock += DT;
   const hold = count > 0;
+  if (OPEN && mode !== 'roam') roam.life(DT, me.car, active.map(c => c.car));
   for (const c of active) {
     if (c.remote) { c.prev = [c.car.x, c.car.z, c.car.yaw, c.car.q.y]; remoteTick(c); continue; }
     const inp = c.me && !c.finish && !window.__auto ? input(DT) : (c.ai ?? c.auto).control(DT, c, active);
