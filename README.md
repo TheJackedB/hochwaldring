@@ -9,6 +9,7 @@
 - `node test/hud.cjs <ordner>` prüft den Regler für die Anzeigengröße
 - `node test/audio.cjs [ordner]` misst Pegel und Übersteuerung je Wetter und legt auf Wunsch WAV-Dateien ab
 - `node test/ultra.cjs` prüft die Grafikstufe „Ultra“: Texturen, Shader, Wechsel der Stufen
+- `node test/cars.cjs` prüft Autoauswahl, Wertetabelle, Flammen und Knalle
 - `node test/fps.cjs` prüft FPS-Anzeige und automatische Anpassung an die Bildrate
 - `node test/update.cjs` prüft, dass Besucher mit altem Browser-Cache die neue Version bekommen
 - Nach jeder Änderung an `js/` oder `index.html`: `npm run version-stamp`, sonst mischen Browser alte und neue Dateien (`npm test` prüft das)
@@ -31,10 +32,12 @@ Test: `node test/online.cjs` (Anleitung im Dateikopf).
 | `js/ultrafx.js` | Lichter, Funken, Fehlzündungen, glühende Bremsen, Laub |
 | `js/photo.js`, `textures/` | Fototexturen (CC0, Quellen in `textures/LICENSE.md`) |
 | `js/plants.js` | Bäume und Gras, nah als Modell, fern als Bild |
-| `js/carshape.js` | Form des BMW M2 |
-| `js/m2.js`, `js/carmodel.js` | Detailmodell für nahe Autos, einfaches Modell für ferne Autos und Spiegelungen |
+| `js/cars.js`, `js/carstats.js` | Fahrwerte der fünf Autos, gemessene Statistik (nach Änderungen `node tools/carstats.mjs`) |
+| `js/bodies.js`, `js/carshape.js` | Maße der Straßenautos und die Rechenregel, die daraus Flächen macht |
+| `js/detail.js`, `js/parts.js`, `js/burger.js`, `js/carmodel.js` | Detailmodelle für nahe Autos, gemeinsame Bauteile, Burgermobil, einfaches Modell für ferne Autos und Spiegelungen |
 | `js/weather.js` | Wetter, Grip (`WEATHER`), Pfützenkarte |
 | `js/gfx.js` | Texturen, Nässe- und Schnee-Shader, Spiegelungen, Niederschlag |
+| `js/engine.js`, `js/flames.js` | Motorklang je Auto, Auspuffflammen und wann es knallt |
 | `js/audio.js` | Motor, Reifen, Regen, Schneewind; alles berechnet, keine Tondateien |
 | `js/rearview.js` | Rückspiegel |
 | `js/speedfx.js` | Radiale Bewegungsunschärfe |

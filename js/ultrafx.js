@@ -1,4 +1,4 @@
-// Fahrzeugeffekte der Stufe „Ultra“: Lichthöfe, Scheinwerferkegel, Funken, Fehlzündungen, glühende Bremsen, fallendes Laub.
+// Fahrzeugeffekte der Stufe „Ultra“: Lichthöfe, Scheinwerferkegel, Funken, glühende Bremsen, fallendes Laub.
 import * as THREE from '../vendor/three.module.js';
 import { U } from './gfx.js';
 import { SPEC } from './physics.js';
@@ -19,7 +19,7 @@ export class UltraFx {
     this.cones = cars.map(c => [-1, 1].map(s => { const m = new THREE.Mesh(cone, cm); m.position.set(s * .66, .66, 2.15); m.visible = false; m.layers.set(1); c.view.root.add(m); return m; }));
     const l = this.spot = new THREE.SpotLight(0xe6efff, 0, 60, .5, .8, 1.1); l.position.set(0, .8, 2.1); l.target.position.set(0, -.4, 16); l.visible = false; cars[0].view.root.add(l, l.target);
     const ring = new THREE.RingGeometry(.085, .19, 48).rotateY(Math.PI / 2);
-    for (const c of cars) { c.fxs = { heat: 0, flame: 0, gear: 1, thr: 0, hit: 0 }; c.heatM = [0, 1].map(() => new THREE.MeshBasicMaterial({ ...ADD, color: 0, side: THREE.DoubleSide, toneMapped: false, fog: false })); c.view.wheels.forEach((w, i) => { const o = new THREE.Mesh(ring, c.heatM[i < 2 ? 0 : 1]); o.position.x = i % 2 ? -.024 : .024; w.sp.add(o); (c.rings ??= []).push(o); }); }
+    for (const c of cars) { c.fxs = { heat: 0, gear: 1, thr: 0, hit: 0 }; c.heatM = [0, 1].map(() => new THREE.MeshBasicMaterial({ ...ADD, color: 0, side: THREE.DoubleSide, toneMapped: false, fog: false })); c.view.wheels.forEach((w, i) => { const o = new THREE.Mesh(ring, c.heatM[i < 2 ? 0 : 1]); o.position.x = i % 2 ? -.024 : .024; w.sp.add(o); (c.rings ??= []).push(o); }); }
   }
   tier(on) { this.on = on; this.spot.visible = on; this.glow.visible = this.sparks.visible = on; if (!on) { this.leaves.visible = false; for (const p of this.cones) for (const m of p) m.visible = false; for (const c of this.cars) for (const o of c.rings) o.visible = false; } }
   add(p, r, g, b, s) { if (this.n >= MAXG) return; this.gp.set(p, this.n * 3); this.gc.set([r, g, b, s], this.n++ * 4); }
@@ -29,14 +29,14 @@ export class UltraFx {
     this.cars.forEach((c, i) => {
       const vis = active.includes(c), S = c.fxs, k = c.car; for (const m of this.cones[i]) m.visible = vis && !dry; for (const o of c.rings) o.visible = vis; if (!vis || !c.pos) return; const [x, y, z, yaw] = c.pos, s = Math.sin(yaw), q = Math.cos(yaw), at = (l, h, f) => [x + s * f + q * l, y + h - k.gradF * f, z + q * f - s * l];
       const dx = C.x - x, dz = C.z - z, D = Math.hypot(dx, dz) || 1, facing = (dx * s + dz * q) / D, br = c.brake > .05;
-      if (facing > .05) { const e = facing ** 2 * (dry ? .5 : 1.5); for (const l of [-.66, .66]) this.add(at(l, .68, 2.2), .85 * e, .93 * e, 1.1 * e, dry ? .8 : 2.1); }
-      if (facing < -.05) { const e = -facing * (br ? 1.5 : .45) * (dry ? .5 : 1); if (br || !dry) for (const l of [-.68, .68]) this.add(at(l, .88, -2.34), .9 * e, .05 * e, .03 * e, br ? 1.7 : 1.1); }
+      const P = c.view.pts; if (facing > .05) { const e = facing ** 2 * (dry ? .5 : 1.5); for (const l of [-1, 1]) this.add(at(l * P.head[0], P.head[1], P.head[2]), .85 * e, .93 * e, 1.1 * e, dry ? .8 : 2.1); }
+      if (facing < -.05) { const e = -facing * (br ? 1.5 : .45) * (dry ? .5 : 1); if (br || !dry) for (const l of [-1, 1]) this.add(at(l * P.tail[0], P.tail[1], P.tail[2]), .9 * e, .05 * e, .03 * e, br ? 1.7 : 1.1); }
       if (!dt) return;
       // Bremsen: Wärme aus Bremsdruck mal Tempo, Abkühlung im Fahrtwind
       S.heat = Math.min(1, Math.max(0, S.heat + dt * ((c.brake ?? 0) * k.speed * .017 - S.heat * (.16 + k.speed * .003) - (dry ? 0 : S.heat * .25)))); const g = Math.max(0, S.heat - .22) / .78; c.heatM[0].color.setRGB(2.8 * g ** 1.3, .5 * g ** 2.4, .05 * g ** 4); c.heatM[1].color.copy(c.heatM[0].color).multiplyScalar(.55);
-      // Fehlzündung beim Hochschalten unter Last und beim Gaswegnehmen
-      if ((k.gear > S.gear && k.gear > 1 && k.thr > .5) || (S.thr > .7 && k.thr < .3 && k.rpm > 5600)) { S.flame = .13; const e = at(-.45, .29, -2.35); this.burst(...e, k.vx * .8, k.vz * .8, 6, 1); } S.gear = k.gear; S.thr += (k.thr - S.thr) * Math.min(1, dt * 14);
-      if (S.flame > 0) { S.flame -= dt; for (const l of [-.46, .46]) for (let j = 0; j < 3; j++) { const e = (1 - j * .28) * (.7 + Math.random() * .8); this.add(at(l, .29, -2.36 - j * .16), 3.2 * e, (1.3 - j * .3) * e, (.55 - j * .22) * e, .34 + Math.random() * .3); } }
+      // Funkenflug beim Hochschalten unter Last und beim Gaswegnehmen
+      if ((k.gear > S.gear && k.gear > 1 && k.thr > .5) || (S.thr > .7 && k.thr < .3 && k.rpm > 5600)) { this.burst(...at(...P.ex[0]), k.vx * .8, k.vz * .8, 8, 1); } S.gear = k.gear; S.thr += (k.thr - S.thr) * Math.min(1, dt * 14);
+      if (c.fl?.on > 0) for (const [l, h, f] of P.ex) this.add(at(l, h, f - .3), 1.5, .6, .16, 1.1 * c.fl.size + Math.random() * .4); // Lichthof der Auspuffflamme
       // Kontakt mit Leitplanke oder Gegner
       if (k.hit > 1.2 && k.hit > S.hit && k.speed > 4) { const w = Math.abs(k.q.lat) > 8 ? Math.sign(k.q.lat) * Math.sign(s * k.q.tx + q * k.q.tz) : 0; this.burst(...at(w * .95, .5, w ? 1.2 : 2), k.vx * .75, k.vz * .75, Math.min(90, 14 + k.hit * 9 | 0), 4.5); } S.hit = k.hit * .97;
     });

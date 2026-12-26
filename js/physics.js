@@ -8,10 +8,10 @@ export const SPEC = {
   mu: 1.62, muRear: 1.12, loadSens: 0.055, kp: 0.095, apF: 0.125, apR: 0.108, C: 1.34,
   cda: 1.2, cla: 3.1, aeroFront: 0.42, rollFront: 0.53,
   gears: [3.1, 2.3, 1.8, 1.46, 1.22, 1.03], final: 3.4, idle: 1100, redline: 8000,
-  brake: 9600, bias: 0.64, len: 4.6, wid: 1.95,
+  brake: 9600, bias: 0.64, len: 4.6, wid: 1.95, offroad: 1,
+  torque: [[0, 250], [1000, 300], [3000, 450], [5000, 560], [6500, 575], [7500, 540], [8000, 490], [8300, 0], [20000, 0]],
 };
-const TORQUE = [[0, 250], [1000, 300], [3000, 450], [5000, 560], [6500, 575], [7500, 540], [8000, 490], [8300, 0], [20000, 0]];
-export function engineTorque(rpm) {
+export function engineTorque(rpm, TORQUE = SPEC.torque) {
   for (let i = 1; i < TORQUE.length; i++) if (rpm <= TORQUE[i][0]) {
     const [r0, t0] = TORQUE[i - 1], [r1, t1] = TORQUE[i];
     return t0 + (t1 - t0) * (rpm - r0) / (r1 - r0);
@@ -23,38 +23,41 @@ const RPM = 60 / (2 * Math.PI);
 
 export class Car {
   constructor(opts = {}) {
-    this.abs = true; this.tc = true; this.esp = true; this.espOn = 0; this.auto = true; this.steerAid = true; this.power = 1; this.grip = 1;
+    this.abs = true; this.tc = true; this.esp = true; this.espOn = 0; this.auto = true; this.steerAid = true; this.power = 1; this.grip = 1; this.spec = SPEC;
     Object.assign(this, opts);
-    this.B = Math.tan(Math.PI / 2 / SPEC.C);
+    this.B = Math.tan(Math.PI / 2 / this.spec.C);
     this.w = [0, 1, 2, 3].map(i => ({
-      x: i < 2 ? SPEC.a : -SPEC.b, y: i % 2 ? -SPEC.half : SPEC.half, // 0 VL, 1 VR, 2 HL, 3 HR
+      x: i < 2 ? this.spec.a : -this.spec.b, y: i % 2 ? -this.spec.half : this.spec.half, // 0 VL, 1 VR, 2 HL, 3 HR
       om: 0, rot: 0, Fz: 3200, k: 0, al: 0, slip: 0, mu: 1, drag: 0.012, surf: 0,
     }));
     this.place(0, 0, 0);
   }
+  // Anderes Automodell: Radstand und Kennwerte wechseln, danach place() aufrufen
+  use(spec) { this.spec = spec; this.B = Math.tan(Math.PI / 2 / spec.C); this.w.forEach((w, i) => { w.x = i < 2 ? spec.a : -spec.b; w.y = i % 2 ? -spec.half : spec.half; }); }
   place(x, z, yaw, v = 0) {
     this.x = x; this.z = z; this.yaw = yaw; this.r = 0;
     this.vx = Math.sin(yaw) * v; this.vz = Math.cos(yaw) * v;
     this.u = v; this.v = 0; this.ax = 0; this.ay = 0; this.vert = 0; this.vv = null;
-    this.steer = 0; this.gear = 1; this.shiftT = 0; this.shiftWait = 0; this.rpm = SPEC.idle;
+    this.steer = 0; this.gear = 1; this.shiftT = 0; this.shiftWait = 0; this.rpm = this.spec.idle;
     this.roll = this.rollV = this.pitch = this.pitchV = 0; this.gradF = this.gradL = 0; this.thr = 0; this.hit = 0;
-    for (const w of this.w) { w.om = v / SPEC.R; w.slip = 0; }
-    if (v > 0) while (this.gear < 6 && v / SPEC.R * this.ratio(this.gear) * RPM > 6900) this.gear++;
+    for (const w of this.w) { w.om = v / this.spec.R; w.slip = 0; }
+    if (v > 0) while (this.gear < 6 && v / this.spec.R * this.ratio(this.gear) * RPM > 6900 * this.rl) this.gear++;
   }
-  ratio(g) { return (g < 0 ? -2.9 : SPEC.gears[g - 1]) * SPEC.final; }
+  get rl() { return this.spec.redline / 8000; }
+  ratio(g) { return (g < 0 ? -2.9 : this.spec.gears[g - 1]) * this.spec.final; }
   get speed() { return Math.hypot(this.vx, this.vz); }
   // Größter sinnvoller Lenkwinkel bei Tempo v: Ackermann am Griplimit plus Schräglauf
   steerLimit(v) {
-    const vv = Math.max(v * v, 20), mu = SPEC.mu * this.grip;
-    const ay = mu * G + mu * 0.5 * RHO * SPEC.cla * vv / SPEC.m;
-    return clamp((SPEC.a + SPEC.b) * ay / vv + 0.03, 0.04, 0.55);
+    const vv = Math.max(v * v, 20), mu = this.spec.mu * this.grip;
+    const ay = mu * G + mu * 0.5 * RHO * this.spec.cla * vv / this.spec.m;
+    return clamp((this.spec.a + this.spec.b) * ay / vv + 0.03, 0.04, 0.55);
   }
   shift(d) {
     let g = this.gear + d;
     if (g === 0) g = d < 0 ? -1 : 1;
     if (g < -1 || g > 6) return false;
     if ((g === -1 || (this.gear === -1 && g > 0)) && Math.abs(this.u) > 3) return false;
-    if (d < 0 && g > 0 && Math.abs(this.u) / SPEC.R * this.ratio(g) * RPM > 8300) return false;
+    if (d < 0 && g > 0 && Math.abs(this.u) / this.spec.R * this.ratio(g) * RPM > 8300 * this.rl) return false;
     this.gear = g; this.shiftT = 0.07; this.shiftWait = 0.3; return true;
   }
   // inp: {throttle 0..1, brake 0..1, steer Radwinkel rad, hand 0/1}
@@ -67,8 +70,8 @@ export class Car {
       if (this.gear < 0) [throttle, brake] = [brake, throttle];
       else if (this.shiftWait <= 0) {
         const spin = Math.max(this.w[2].k, this.w[3].k) > 0.2;
-        if (this.rpm > 7650 && this.gear < 6 && !spin) this.shift(1);
-        else if (this.gear > 1 && Math.abs(this.u) / SPEC.R * this.ratio(this.gear - 1) * RPM < 6500) this.shift(-1);
+        if (this.rpm > 7650 * this.rl && this.gear < 6 && !spin) this.shift(1);
+        else if (this.gear > 1 && Math.abs(this.u) / this.spec.R * this.ratio(this.gear - 1) * RPM < 6500 * this.rl) this.shift(-1);
       }
     }
     this.thr = throttle; this.brk = brake;
@@ -79,7 +82,7 @@ export class Car {
     this.pitchV += ((-this.ax * 0.0026 - this.pitch) * 160 - this.pitchV * 15) * dt; this.pitch += this.pitchV * dt;
   }
   sub(dt, throttle, brake, steer, hand) {
-    const S = SPEC, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), L = S.a + S.b;
+    const S = this.spec, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), L = S.a + S.b;
     const u = this.vx * sy + this.vz * cy, v = this.vx * cy - this.vz * sy;
     this.u = u; this.v = v; this.steer = steer;
     const sp2 = u * u + v * v, q = 0.5 * RHO * sp2, W = this.w;
@@ -98,7 +101,7 @@ export class Car {
     let cut = 1;
     if (this.tc) cut = clamp(1 - (Math.max(W[2].k, W[3].k) * Math.sign(this.gear) - 0.075) * 10, 0, 1) * clamp(1 - (Math.max(Math.abs(W[2].al), Math.abs(W[3].al)) - 0.13) * 4, 0.25, 1);
     const erpm = slipClutch ? launch : rpmW;
-    let Te = throttle * cut * engineTorque(Math.max(erpm, 0)) * this.power;
+    let Te = throttle * cut * engineTorque(Math.max(erpm, 0), S.torque) * this.power;
     if (!slipClutch) Te -= (1 - throttle) * (35 + 0.009 * Math.max(rpmW, 0));
     if (this.shiftT > 0) Te = 0;
     const lock = clamp((W[2].om - W[3].om) * 90, -650, 650);
@@ -150,8 +153,8 @@ export class Car {
   }
   // Stoß am Punkt (rx,rz) relativ zum Schwerpunkt
   impulse(rx, rz, jx, jz) {
-    this.vx += jx / SPEC.m; this.vz += jz / SPEC.m;
-    this.r += (rz * jx - rx * jz) / SPEC.Iz;
+    this.vx += jx / this.spec.m; this.vz += jz / this.spec.m;
+    this.r += (rz * jx - rx * jz) / this.spec.Iz;
   }
   pointVel(rx, rz) { return [this.vx + this.r * rz, this.vz - this.r * rx]; }
 }
@@ -172,7 +175,7 @@ export function applyTrack(car, track, dt, wx = null) {
     const d = Math.abs(q.lat + w.x * fl + w.y * ll), e = track.half;
     w.surf = d < e ? 0 : d < e + 1.1 ? 1 : 2;
     w.water = 0; const lat = q.lat + w.x * fl + w.y * ll;
-    if (w.surf === 2) { w.mu = 0.62; w.drag = 0.08; off++; } else { w.mu = w.surf ? 0.94 : 1; w.drag = 0.012;
+    if (w.surf === 2) { w.mu = 0.62 * car.spec.offroad; w.drag = 0.08 / car.spec.offroad; off++; } else { w.mu = w.surf ? 0.94 : 1; w.drag = 0.012;
       if (wx?.level) { const p = track.puddleAt(q.s + w.x * ft + w.y * lt, lat, wx.level), v = Math.abs(car.u); w.water = p; w.mu *= 1 - 0.42 * p * Math.min(1, Math.max(0, (v - 12) / 33)); w.drag += p * Math.min(0.05, v * 0.0012); if (w.surf) w.mu *= 0.85; }
       if (wx?.type === 'snow') { if (Math.abs(lat - track.line[q.i]) > 2.4) w.mu *= 0.9; w.drag += 0.012; } }
     if (w.surf === 2 && wx?.type === 'snow') w.mu = 0.85;
@@ -188,8 +191,8 @@ export function applyTrack(car, track, dt, wx = null) {
     car.x += nx * Math.abs(pen) * 0.6; car.z += nz * Math.abs(pen) * 0.6;
     const rx = sy * px + cy * py, rz = cy * px - sy * py, [vx, vz] = car.pointVel(rx, rz), vn = vx * nx + vz * nz;
     if (vn >= 0) continue;
-    const c = rz * nx - rx * nz, j = -1.25 * vn / (1 / SPEC.m + c * c / SPEC.Iz);
-    const tx = -nz, tz = nx, vt = vx * tx + vz * tz, jt = -Math.sign(vt) * Math.min(0.22 * j, Math.abs(vt) * SPEC.m * 0.3);
+    const c = rz * nx - rx * nz, j = -1.25 * vn / (1 / car.spec.m + c * c / car.spec.Iz);
+    const tx = -nz, tz = nx, vt = vx * tx + vz * tz, jt = -Math.sign(vt) * Math.min(0.22 * j, Math.abs(vt) * car.spec.m * 0.3);
     car.impulse(rx, rz, nx * j + tx * jt, nz * j + tz * jt);
     car.hit = Math.max(car.hit, -vn);
   }
@@ -212,7 +215,7 @@ export function collide(A, B) {
   const [avx, avz] = A.pointVel(rax, raz), [bvx, bvz] = B.pointVel(rbx, rbz), vn = (bvx - avx) * nx + (bvz - avz) * nz;
   if (vn >= 0) return 0;
   const ca = raz * nx - rax * nz, cb = rbz * nx - rbx * nz;
-  const j = -1.15 * vn / (2 / SPEC.m + (ca * ca + cb * cb) / SPEC.Iz);
+  const j = -1.15 * vn / (1 / A.spec.m + 1 / B.spec.m + ca * ca / A.spec.Iz + cb * cb / B.spec.Iz);
   const ra = A.r, rb = B.r; A.impulse(rax, raz, -nx * j, -nz * j); B.impulse(rbx, rbz, nx * j, nz * j);
   A.r = ra + (A.r - ra) * 0.45; B.r = rb + (B.r - rb) * 0.45; // Rempler sollen nicht sofort drehen
   A.hit = Math.max(A.hit, -vn); B.hit = Math.max(B.hit, -vn);

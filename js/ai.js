@@ -36,7 +36,7 @@ export class Driver {
     if (Math.abs(beta) > 0.09) steer += beta * 0.7;
     const m = car.steerLimit(v) + 0.03 + Math.abs(beta) * 0.8; this.st = (this.st ?? 0) + clamp(clamp(steer, -m, m) - (this.st ?? 0), -3.5 * dt, 3.5 * dt);
     // Tempo: etwas vorausschauen; neben der Linie langsamer
-    const at = d => T.speed[Math.floor((q.s + d) / T.ds) % T.N];
+    const at = d => (car.pace ?? T.speed)[Math.floor((q.s + d) / T.ds) % T.N];
     const edge = 1 - 0.012 * Math.min(4, Math.abs(q.lat - T.line[q.i]));
     const vt = Math.min(Math.min(at(v * 0.06), at(v * 0.18)) * this.pace * edge * (1 + 0.008 * Math.sin(this.t * 0.23 + this.seed)), cap), d = vt - v;
     let throttle = clamp(d * 0.7 + 0.35, 0, 1), brake = clamp(-d * 0.28 - 0.08, 0, 1);
