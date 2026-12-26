@@ -6,10 +6,18 @@
 - `npm test` prüft Fahrphysik, Strecke und KI ohne Browser
 - `node test/keyboard.cjs` und `node test/browser.cjs <ordner>` testen im Browser (Playwright, Server muss laufen)
 
+## Online-Rennen
+
+Bis zu 6 Fahrer über WebRTC. Der Gastgeber teilt Code oder Link, jeder rechnet sein eigenes Auto, der Gastgeber die KI.
+Den Verbindungsaufbau vermittelt der öffentliche PeerJS-Server; die Spieler sehen technisch gegenseitig ihre IP-Adresse.
+Das Spiel muss dafür auf einer normalen Webseite liegen (z. B. GitHub Pages: Settings → Pages → Branch `main`, Ordner `/`).
+Test: `node test/online.cjs` (Anleitung im Dateikopf).
+
 | Datei | Inhalt |
 |---|---|
 | `js/physics.js` | Fahrzeugdaten (`SPEC`), Reifen, Antrieb, Kollisionen |
 | `js/track.js` | Streckenverlauf (`PTS`), Höhen, Ideallinie, Tempoprofil |
 | `js/ai.js` | Gegner |
+| `js/net.js` | Online-Verbindung, Lobby, Weiterleitung |
 | `js/world.js`, `js/carmodel.js` | Landschaft und Automodell |
 | `js/main.js` | Eingabe, Rennablauf, Kamera, HUD; Gegnertempo in `PACE` |
