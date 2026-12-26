@@ -11,6 +11,7 @@
 - `node test/ultra.cjs` prüft die Grafikstufe „Ultra“: Texturen, Shader, Wechsel der Stufen
 - `node test/cars.cjs` prüft Autoauswahl, Wertetabelle, Flammen und Knalle
 - `node test/career.cjs [ordner]` prüft Streckenwechsel, Verdienst, Kauf, Upgrades, Lachgas und Meisterschaft im Browser
+- `node test/navi.cjs` prüft Navi, Ideallinie, Ansagen und die Scheinwerfer in der Cockpit-Sicht
 - `node test/fps.cjs` prüft FPS-Anzeige und automatische Anpassung an die Bildrate
 - `node test/update.cjs` prüft, dass Besucher mit altem Browser-Cache die neue Version bekommen
 - Nach jeder Änderung an `js/` oder `index.html`: `npm run version-stamp`, sonst mischen Browser alte und neue Dateien (`npm test` prüft das)
@@ -47,6 +48,7 @@ Test: `node test/online.cjs` (Anleitung im Dateikopf).
 | `js/gfx.js` | Boden- und Bauteilshader, Nässe- und Schnee-Shader, Spiegelungen, Niederschlag |
 | `js/engine.js`, `js/flames.js` | Motorklang je Auto, Auspuffflammen und wann es knallt |
 | `js/audio.js` | Motor, Reifen, Regen, Schneewind; alles berechnet, keine Tondateien |
+| `js/navi.js` | Navi: Kurvenerkennung, Karte in Fahrtrichtung, Ideallinie, Sprachansage |
 | `js/rearview.js` | Rückspiegel |
 | `js/speedfx.js` | Radiale Bewegungsunschärfe |
 | `js/main.js` | Eingabe, Rennablauf, Kamera, HUD; Gegnertempo in `PACE` |

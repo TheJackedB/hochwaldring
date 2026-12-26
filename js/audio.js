@@ -19,13 +19,16 @@ export class Sound {
     if (this.c) return this.c.resume?.(); let c; try { c = this.c = ctx ?? new AudioContext(); } catch { return; }
     this.out = c.createGain(); this.out.gain.value = 0; const lim = c.createDynamicsCompressor(); 
     // Endstufe: bis 0,7 unverändert, darüber weich abgerundet, nie über 0,98
-    const end = this.end = c.createGain(), soft = c.createWaveShaper(), sc = new Float32Array(4097); end.gain.value = .5; for (let i = 0; i < 4097; i++) { const x = i / 1024 - 2, a = Math.abs(x); sc[i] = a < .7 ? x : Math.sign(x) * (.7 + .28 * Math.tanh((a - .7) / .28)); } soft.curve = sc; end.connect(soft).connect(c.destination); this.out.connect(lim).connect(end);
+    const end = this.end = c.createGain(), soft = c.createWaveShaper(), sc = new Float32Array(4097); end.gain.value = .64; for (let i = 0; i < 4097; i++) { const x = i / 1024 - 2, a = Math.abs(x); sc[i] = a < .7 ? x : Math.sign(x) * (.7 + .28 * Math.tanh((a - .7) / .28)); } soft.curve = sc; end.connect(soft).connect(c.destination); this.out.connect(lim).connect(end);
     // Autogeräusche laufen über einen Höhenregler: Schnee schluckt Höhen
     this.air = c.createBiquadFilter(); this.air.type = 'highshelf'; this.air.frequency.value = 1800; this.air.connect(this.out);
     const osc = (type, to) => { const o = c.createOscillator(), g = c.createGain(); o.type = type; g.gain.value = 0; o.connect(g).connect(to); o.start(); return { o, g }; };
     // Motor: vier Schleifen (zwei Drehzahllagen, je Last und Schub), Verzerrer, Bass und Tiefpass. bank() tauscht sie beim Autowechsel
     const curve = k => { const w = c.createWaveShaper(), v = new Float32Array(1024); for (let i = 0; i < 1024; i++) v[i] = Math.tanh((i / 512 - 1) * k) / Math.tanh(k); w.curve = v; return w; };
-    this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.Q.value = .8; this.low = c.createBiquadFilter(); this.low.type = 'lowshelf'; this.low.frequency.value = 190; this.low.gain.value = 9; this.eng = c.createGain(); this.dist = c.createGain(); this.dist.connect(curve(2.2)).connect(this.low).connect(this.lp).connect(this.eng).connect(this.air);
+    this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.Q.value = .8; this.low = c.createBiquadFilter(); this.low.type = 'lowshelf'; this.low.frequency.value = 170; this.low.gain.value = 12; this.eng = c.createGain(); this.dist = c.createGain(); this.dist.connect(curve(3.6)).connect(this.low).connect(this.lp).connect(this.eng).connect(this.air);
+    // Grollen: tiefer Anteil der Zündstöße, hart verzerrt und im Takt der halben Zündfolge zerhackt. Reißen: raue Mitten unter Vollgas
+    const bp = (f, q) => { const b = c.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; return b; }; this.growl = c.createGain(); this.growl.gain.value = 0; const chop = c.createGain(); chop.gain.value = .65; this.dist.connect(bp(120, .6)).connect(curve(9)).connect(chop).connect(bp(135, .5)).connect(this.growl).connect(this.air); this.beat = osc('sine', chop.gain); this.beat.g.gain.value = .45;
+    this.rasp = c.createGain(); this.rasp.gain.value = 0; this.dist.connect(bp(1500, .7)).connect(curve(7)).connect(bp(1700, .6)).connect(this.rasp).connect(this.air);
     this.sub = osc('sine', this.eng); this.sub2 = osc('triangle', this.eng); this.whine = osc('sine', this.air); this.loops = {}; this.bus = curve(3); this.bus.connect(this.air); // Knalle laufen über einen eigenen Verzerrer
     const buf = this.noise = c.createBuffer(1, c.sampleRate * 4, c.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const play = (b, f, q, type, to) => { const s = c.createBufferSource(), l = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner(); s.buffer = b; s.loop = true; l.type = type; l.frequency.value = f; l.Q.value = q; g.gain.value = 0; s.connect(l).connect(g).connect(p).connect(to); s.start(0, Math.random() * b.duration); return { s, b: l, g, p }; };
@@ -48,9 +51,11 @@ export class Sound {
   engine(id) { if (this.id === id) return; this.id = id; for (const v of this.vo ?? []) v.s.stop(); this.vo = this.bank(id).flatMap((l, i) => l.map((b, j) => ({ ...this.voice(b, this.dist), i, load: !j }))); }
   // Knall aus dem Auspuff: tiefer Schlag, harter Riss, kurzes Grollen
   pop(size = 1, { gain = 1, pan = 0 } = {}) {
-    const c = this.c; if (!c || gain < .02) return; const t = c.currentTime; if (gain === 1 && t < this.was.pop) size *= .6; this.was.pop = t + .05; const o = c.createOscillator(), g = c.createGain(), p = c.createStereoPanner(); p.pan.value = pan; o.frequency.setValueAtTime(rnd(150, 200), t); o.frequency.exponentialRampToValueAtTime(42, t + .13); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1.1 * size * gain, t + .002); g.gain.exponentialRampToValueAtTime(.001, t + .2); o.connect(g).connect(p).connect(this.bus); o.start(t); o.stop(t + .22);
-    const q = { pan, to: this.bus, attack: .001 }; this.burst(rnd(1900, 3200), 700, .05, 2.6 * size * gain, { ...q, q: .6 }); this.burst(rnd(420, 700), 140, .16, 2.2 * size * gain, { ...q, q: .8 }); this.burst(320, 90, .34, .8 * size * gain, { ...q, at: .02 });
+    const c = this.c; if (!c || gain < .02) return; const t = c.currentTime; if (gain === 1 && t < this.was.pop) size *= .6; this.was.pop = t + .05; const o = c.createOscillator(), g = c.createGain(), p = c.createStereoPanner(); p.pan.value = pan; o.frequency.setValueAtTime(rnd(150, 200), t); o.frequency.exponentialRampToValueAtTime(42, t + .13); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1.7 * size * gain, t + .002); g.gain.exponentialRampToValueAtTime(.001, t + .2); o.connect(g).connect(p).connect(this.bus); o.start(t); o.stop(t + .22);
+    const q = { pan, to: this.bus, attack: .001 }; this.burst(rnd(1900, 3200), 700, .06, 3.4 * size * gain, { ...q, q: .6 }); this.burst(rnd(420, 700), 140, .2, 3 * size * gain, { ...q, q: .8 }); this.burst(300, 70, .5, 1.5 * size * gain, { ...q, at: .02 });
   }
+  // Tiefer Schlag
+  thump(a) { const c = this.c, t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(36, t + .16); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1.3 * a, t + .003); g.gain.exponentialRampToValueAtTime(.001, t + .26); o.connect(g).connect(this.bus); o.start(t); o.stop(t + .28); }
   // Einzelgeräusch: Rauschstoß, dessen Filter von f0 nach f1 fällt
   burst(f0, f1, dur, gain, { pan = 0, q = .7, at = 0, attack = .004, to = this.air } = {}) {
     const c = this.c, t = c.currentTime + at, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner(); s.buffer = this.noise; b.type = 'bandpass'; b.Q.value = q; p.pan.value = pan;
@@ -64,8 +69,10 @@ export class Sound {
     set(this.air.gain, snow ? -9 : rain ? -5 : 0, .2);
     const id = car.spec?.id ?? 'm2', E = ENGINES[id], hi = clamp((car.rpm - 3200) / 1900, 0, 1), mix = [Math.cos(hi * Math.PI / 2), Math.sin(hi * Math.PI / 2)], r = car.rpm / 8000, ld = clamp(load * 1.15, 0, 1); this.engine(id);
     for (const s of this.vo) { set(s.s.playbackRate, car.rpm / LAYERS[s.i], .012); set(s.g.gain, mix[s.i] * (s.load ? .25 + .75 * ld : .8 * (1 - ld)), .025); }
-    set(this.dist.gain, .8 + ld * 1.5); set(this.lp.frequency, (inside ? 700 : 1300) + car.rpm * .35 + ld * (inside ? 2600 : 7000)); set(this.eng.gain, .07 + .15 * clamp((car.rpm - 1300) / 2500, 0, 1) + ld * .3 + r * .08);
-    const fire = car.rpm / 60 * E.bank.length / 2; set(this.sub.o.frequency, fire / (E.bank.length > 6 ? 4 : 3), .012); set(this.sub.g.gain, E.sub * (.24 + ld * .9)); set(this.sub2.o.frequency, fire / 2, .012); set(this.sub2.g.gain, E.sub * (.12 + ld * .42));
+    set(this.dist.gain, .55 + ld * 1.75); set(this.lp.frequency, (inside ? 700 : 1300) + car.rpm * .35 + ld * (inside ? 2600 : 7000)); set(this.eng.gain, .03 + .15 * clamp((car.rpm - 1300) / 2500, 0, 1) + ld * .3 + r * .08);
+    const fire = car.rpm / 60 * E.bank.length / 2; set(this.sub.o.frequency, fire / (E.bank.length > 6 ? 4 : 3), .012); set(this.sub.g.gain, E.sub * (.16 + ld * .9)); set(this.sub2.o.frequency, fire / 2, .012); set(this.sub2.g.gain, E.sub * (.08 + ld * .6)); set(this.beat.o.frequency, fire / 2, .012); set(this.growl.gain, (.02 + .12 * clamp((car.rpm - 1300) / 2500, 0, 1) + ld * 1.05) * (.75 + E.sub * .45) * (snow || rain ? .7 : 1)); set(this.rasp.gain, ld * ld * r * (inside ? .16 : .34) * (rain || snow ? .45 : 1));
+    // Gangwechsel unter Last: harter Schlag aus dem Antrieb, dann packt der nächste Gang zu
+    if (car.gear > was.gear && was.gear > 0 && was.thr > .5) { this.thump(1); this.burst(900, 180, .09, 1.5, { q: .7, attack: .001, to: this.bus }); }
     // Ansauggeräusch, Turbopfeifen mit Trägheit, Abblasen beim Gaswegnehmen
     this.boost = (this.boost ?? 0) + (load * clamp(r * 1.5, 0, 1) - (this.boost ?? 0)) * .05; set(this.whine.o.frequency, 2200 + this.boost * 6200, .05); set(this.whine.g.gain, E.turbo * this.boost ** 2 * .05);
     if (E.turbo && was.thr > .7 && car.thr < .3 && this.boost > .45) { this.burst(5200, 1500, .32, .5 * E.turbo + .15, { q: 1.2, attack: .02 }); this.boost *= .3; }
@@ -78,8 +85,8 @@ export class Sound {
     set(this.bump.g.gain, car.hit > 1 ? Math.min(1.6, car.hit * .16) : 0, .02); if (car.hit > 2 && car.hit > was.hit * 1.3) this.burst(1600, 250, .22, Math.min(1, car.hit * .09)); was.hit = car.hit;
     // Regen wird mit dem Wasserstand stärker
     const wet = rain ? level : 0, road = 1 - gr, vr = Math.min(1, v / 55);
-    set(this.rain.g.gain, rain ? (inside ? .5 : .72) + .55 * wet : 0, .4); set(this.rain.b.frequency, inside ? 2600 : 9000, .1); set(this.roof.g.gain, rain ? (inside ? .8 : .28) * (.55 + .45 * wet) : 0, .4);
-    set(this.hiss.b.frequency, 2400 + v * 30); set(this.hiss.g.gain, wet * road * (vr * 1.05 + sl * .12), .06); set(this.spray.g.gain, wet * road * vr * vr * .3, .06);
+    set(this.rain.g.gain, rain ? (inside ? .56 : .82) + .7 * wet : 0, .4); set(this.rain.b.frequency, inside ? 2600 : 9000, .1); set(this.roof.g.gain, rain ? (inside ? .8 : .28) * (.55 + .45 * wet) : 0, .4);
+    set(this.hiss.b.frequency, 2400 + v * 30); set(this.hiss.g.gain, wet * road * (vr * 1.35 + sl * .12), .06); set(this.spray.g.gain, wet * road * vr * vr * .3, .06);
     let wa = 0; for (const w of car.w) wa += w.water || 0; set(this.splash.g.gain, Math.min(.45, wa * .2 * Math.min(1, v / 25)));
     for (let i = 0; i < 2; i++) { if (side[i] > .4 && was.wet[i] <= .4 && v > 5 && t > was.next[i]) { was.next[i] = t + .22; this.burst(2600, 480, .2 + vr * .25, .25 + vr * .75, { pan: i ? .6 : -.6, attack: .012, to: this.out }); } was.wet[i] = side[i]; }
     // Schnee: Böen schwellen langsam an und ab, Reifen knirschen schneller mit dem Tempo
