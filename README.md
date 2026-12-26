@@ -6,6 +6,7 @@
 - `npm test` prüft Fahrphysik, Fahrstabilität, Strecke und KI ohne Browser
 - `node test/keyboard.cjs` und `node test/browser.cjs <ordner>` testen im Browser (Playwright, Server muss laufen)
 - `node test/features.cjs <ordner>` prüft Startplätze, Umsehen und Rückspiegel im Browser
+- `node test/hud.cjs <ordner>` prüft den Regler für die Anzeigengröße
 
 ## Online-Rennen
 
