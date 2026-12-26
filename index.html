@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<!-- version --><meta name="version" content="c131357785"><script type="importmap">{"imports":{"./js/ai.js":"./js/ai.js?v=c131357785","./js/audio.js":"./js/audio.js?v=c131357785","./js/carmodel.js":"./js/carmodel.js?v=c131357785","./js/gfx.js":"./js/gfx.js?v=c131357785","./js/main.js":"./js/main.js?v=c131357785","./js/net.js":"./js/net.js?v=c131357785","./js/physics.js":"./js/physics.js?v=c131357785","./js/rand.js":"./js/rand.js?v=c131357785","./js/rearview.js":"./js/rearview.js?v=c131357785","./js/speedfx.js":"./js/speedfx.js?v=c131357785","./js/track.js":"./js/track.js?v=c131357785","./js/weather.js":"./js/weather.js?v=c131357785","./js/world.js":"./js/world.js?v=c131357785"}}</script><!-- /version -->
+<!-- version --><meta name="version" content="872c0180c8"><script type="importmap">{"imports":{"./js/ai.js":"./js/ai.js?v=872c0180c8","./js/audio.js":"./js/audio.js?v=872c0180c8","./js/carmodel.js":"./js/carmodel.js?v=872c0180c8","./js/gfx.js":"./js/gfx.js?v=872c0180c8","./js/main.js":"./js/main.js?v=872c0180c8","./js/net.js":"./js/net.js?v=872c0180c8","./js/physics.js":"./js/physics.js?v=872c0180c8","./js/rand.js":"./js/rand.js?v=872c0180c8","./js/rearview.js":"./js/rearview.js?v=872c0180c8","./js/speedfx.js":"./js/speedfx.js?v=872c0180c8","./js/track.js":"./js/track.js?v=872c0180c8","./js/weather.js":"./js/weather.js?v=872c0180c8","./js/world.js":"./js/world.js?v=872c0180c8"}}</script><!-- /version -->
 <script>
 // Liegt auf dem Server eine neuere Version, Seite einmal frisch laden (GitHub Pages erlaubt Browsern 10 Minuten alten Stand)
 fetch(location.pathname, { cache: 'reload' }).then(r => r.ok ? r.text() : '').then(t => {
@@ -43,7 +43,7 @@ fieldset{border:0;padding:0;margin:0}legend{padding:0;margin-bottom:6px;font-wei
 .keys{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:14px;margin:0}.keys dt{font-weight:600}.keys dd{margin:0}
 #hud{--s:1;--mw:max(150px,min(460px*var(--s),34vw*var(--s),100vw - 420px*var(--s) - 80px));position:fixed;inset:0;pointer-events:none;color:#fff;font-variant-numeric:tabular-nums}
 #hud>*{position:absolute}.plate{background:#14181ce0;border-radius:6px;padding:9px 14px}
-#times,#board,#map,#dash{transform:scale(var(--s))}#times{transform-origin:0 0}#board{transform-origin:100% 0}#map{transform-origin:0 100%}#dash{transform-origin:100% 100%}
+#times,#board,#map,#dash{transform:scale(var(--s))}#times{transform-origin:0 0}#board{transform-origin:100% 0}#map{transform:scale(var(--map,1));transform-origin:0 100%}#dash{transform-origin:100% 100%}
 #times{left:16px;top:16px;width:204px}#times b{display:block;font-size:30px;font-weight:800;line-height:1.1}#times div{display:flex;justify-content:space-between}#times .bad{color:#ff8d84}
 #mirror{left:50%;top:12px;transform:translateX(-50%);width:var(--mw);aspect-ratio:4;border-radius:10px;box-shadow:0 0 0 4px #14181c,0 3px 14px #0008}#mirror:not([hidden])~#delta{top:calc(var(--mw)/4 + 26px)}
 #delta{left:50%;top:16px;transform:translateX(-50%) scale(var(--s));transform-origin:50% 0;font-size:26px;font-weight:800;min-width:120px;text-align:center}.plus{background:#a91812!important}.minus{background:#1c6b34!important}
@@ -54,7 +54,7 @@ fieldset{border:0;padding:0;margin:0}legend{padding:0;margin-bottom:6px;font-wei
 #rev{grid-column:1/-1;display:flex;gap:3px}#rev i{flex:1;height:11px;background:#ffffff2e;border-radius:2px}
 #ped{grid-column:1/-1;display:grid;gap:4px}#ped i{display:block;height:5px;background:#ffffff2e;overflow:hidden;border-radius:2px}#ped b{display:block;height:100%;transform-origin:0 0;transform:scaleX(0)}
 #tyres{display:grid;grid-template-columns:18px 18px;gap:6px 16px;justify-content:center}#tyres i{height:26px;border-radius:4px;background:#888}
-#msg{left:50%;top:30%;transform:translate(-50%,-50%);font-size:calc(clamp(26px,4vw,46px)*var(--s));font-weight:800;text-align:center;text-shadow:0 2px 12px #000a;width:90%}
+#msg{left:50%;top:30%;transform:translate(-50%,-50%);font-size:calc(clamp(26px,4vw,46px)*min(var(--s),1.5));font-weight:800;text-align:center;text-shadow:0 2px 12px #000a;width:90%}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:7px 6px;border-bottom:1px solid #0002}td:last-child,th:last-child,td:nth-child(3),th:nth-child(3){text-align:right}tr.me td{background:var(--ink);color:#fff}
 #load{position:fixed;inset:0;background:#fff;display:grid;place-content:center;text-align:center;font-size:20px}
 @media(max-width:820px){#board{top:calc(16px + 54px*var(--s));width:170px}#map{width:180px;height:142px}#dash{width:230px;grid-template-columns:52px 1fr 52px}#kmh{font-size:34px}#gear{font-size:60px}#times{width:180px}#delta{left:auto;right:16px;transform:scale(var(--s));transform-origin:100% 0}}
@@ -97,11 +97,11 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,t
   <fieldset><legend>Lack</legend><div class="sw" id="sw"></div></fieldset>
   <fieldset><legend>Grafik</legend><div class="seg"><label><input type="radio" name="gfx" id="g-0" value="0"><span>Niedrig</span></label><label><input type="radio" name="gfx" id="g-1" value="1"><span>Mittel</span></label><label><input type="radio" name="gfx" id="g-2" value="2" checked><span>Hoch</span></label></div></fieldset>
   <label class="vol">Lautstärke <input type="range" id="vol" min="0" max="100" value="60"></label>
-  <label class="vol">Anzeigengröße <input type="range" class="hudsize" min="60" max="150" step="5"><output class="hudval"></output></label>
+  <label class="vol">Anzeigengröße <input type="range" class="hudsize" min="60" max="250" step="5"><output class="hudval"></output></label><p class="fine hudnote" hidden>Mehr passt nicht in dieses Fenster. In einem größeren Fenster oder im Vollbild geht mehr, bis 250 %.</p>
   <dl class="keys"><dt>W S / ↑ ↓</dt><dd>Gas, Bremse (im Stand: rückwärts)</dd><dt>A D / ← →</dt><dd>Lenken</dd><dt>Q E</dt><dd>Runter- und hochschalten</dd><dt>Leertaste</dt><dd>Handbremse</dd><dt>C</dt><dd>Kamera wechseln</dd><dt>R</dt><dd>Zurück auf die Strecke</dd><dt>Esc / P</dt><dd>Pause</dd></dl>
   <p style="font-size:14px">Gamepad: Stick lenkt, Trigger für Gas und Bremse, LB und RB schalten. Mit dem rechten Stick siehst du dich um, gedrückt schaust du nach hinten.</p>
 </form>
-<div id="pause" class="panel" hidden><h1 id="ptitle">Pause</h1><div id="result"></div><label class="vol" id="phud">Anzeigengröße <input type="range" class="hudsize" min="60" max="150" step="5"><output class="hudval"></output></label><button class="go" id="resume" type="button">Weiterfahren</button><button class="alt" id="restart" type="button">Neu starten</button><button class="alt" id="tomenu" type="button">Zum Menü</button></div>
+<div id="pause" class="panel" hidden><h1 id="ptitle">Pause</h1><div id="result"></div><label class="vol" id="phud">Anzeigengröße <input type="range" class="hudsize" min="60" max="250" step="5"><output class="hudval"></output></label><p class="fine hudnote" hidden>Mehr passt nicht in dieses Fenster. In einem größeren Fenster oder im Vollbild geht mehr, bis 250 %.</p><button class="go" id="resume" type="button">Weiterfahren</button><button class="alt" id="restart" type="button">Neu starten</button><button class="alt" id="tomenu" type="button">Zum Menü</button></div>
 <div id="load">Strecke wird gebaut …</div>
 <script type="module">import './js/main.js';</script>
 </body>
