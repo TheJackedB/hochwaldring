@@ -50,7 +50,10 @@ export class Navi {
   // Ansage rund 3,5 Sekunden vor der Kurve, je Kurve einmal; leichte Kurven bleiben stumm
   voice(car, pace, vol, now) {
     const S = window.speechSynthesis; if (!S || car.u < 8) return; const n = this.next(car.q.s); if (n.now || n.c.name === 'leicht' || n.c === this.said || n.dist > car.u * 3.5 || now - this.sayT < 2200) return; this.said = n.c; this.sayT = now;
-    const u = new SpeechSynthesisUtterance(`${Navi.text(n.c)}, ${this.speed(n.c, pace)}`); u.lang = 'de-DE'; u.rate = 1.25; u.volume = clamp(vol * 1.5, 0, 1); u.voice = S.getVoices().find(v => v.lang.startsWith('de')) ?? null; S.cancel(); S.speak(u);
+    this.speak(`${Navi.text(n.c)}, ${this.speed(n.c, pace)}`, vol);
+  }
+  speak(text, vol) {
+    const S = window.speechSynthesis; if (!S) return; const u = new SpeechSynthesisUtterance(text); u.lang = 'de-DE'; u.rate = 1.25; u.volume = clamp(vol * 1.5, 0, 1); u.voice = S.getVoices().find(v => v.lang.startsWith('de')) ?? null; S.cancel(); S.speak(u);
   }
   quiet() { this.said = null; window.speechSynthesis?.cancel(); }
 }
