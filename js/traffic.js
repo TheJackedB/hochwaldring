@@ -4,6 +4,7 @@ import { Car, SPEC, collide } from './physics.js';
 import { Batch, at, box } from './props.js';
 import { patch } from './gfx.js';
 import { rng } from './rand.js';
+import { STOP } from './signals.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 // ---------- Drei Bauformen: Kompaktwagen, Limousine, Lieferwagen. Lack weiß, die Farbe kommt je Auto
 function body({ L, H, w, side, glass, r }) {
@@ -20,11 +21,16 @@ const FORMS = [
 ];
 const PAINT = [0xc8ccd0, 0x23272c, 0x8a9096, 0xe9e7e0, 0x274b7a, 0x7d1a18, 0x4a5a48, 0x1a1c20, 0x9c8a6a, 0x2f6d7a], MASS = [1150, 1500, 2100];
 export class Traffic {
-  constructor(scene, M, count = 18) {
+  constructor(scene, M, count = 34) {
     this.M = M; this.r = rng(Date.now() & 65535); this.items = []; this.on = true; const mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .32, metalness: .25 })), lm = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.6, 1.6, 1.6) }); this.nets = FORMS.map(f => { const [g, l] = body(f); return [new THREE.InstancedMesh(g, mat, count), new THREE.InstancedMesh(l, lm, count)]; });
     for (const p of this.nets) for (const m of p) { m.count = 0; m.frustumCulled = false; m.castShadow = m === p[0]; m.receiveShadow = true; m.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(m); }
-    for (let i = 0; i < count; i++) { const k = [0, 1, 0, 1, 2][i % 5], car = new Car({ spec: { ...SPEC, m: MASS[k] } }); this.items.push({ k, car, col: new THREE.Color(PAINT[i % PAINT.length]), mode: 'off', v: 0, s: 0, prev: null, y: 0, t: 0 }); } this.m4 = new THREE.Matrix4(); this.eu = new THREE.Euler(0, 0, 0, 'YXZ'); this.q = new THREE.Quaternion(); this.p = new THREE.Vector3(); this.one = new THREE.Vector3(1, 1, 1); this.tick = 0;
+    for (let i = 0; i < count; i++) { const k = [0, 1, 0, 1, 2][i % 5], car = new Car({ spec: { ...SPEC, m: MASS[k] } }); this.items.push({ k, car, col: new THREE.Color(PAINT[i % PAINT.length]), mode: 'off', v: 0, s: 0, prev: null, y: 0, t: 0 }); } this.m4 = new THREE.Matrix4(); this.eu = new THREE.Euler(0, 0, 0, 'YXZ'); this.q = new THREE.Quaternion(); this.p = new THREE.Vector3(); this.one = new THREE.Vector3(1, 1, 1); this.tick = 0; this.signals = null; this.people = []; this.park(scene, M);
   }
+  // Am Straßenrand geparkt: je Häuserblock ein Netz, sichtbar nur in der Nähe
+  park(scene, M) {
+    const mat = this.nets[0][0].material, by = Object.groupBy(M.parked, o => o.k + ',' + Math.floor(o.x / 210) + ',' + Math.floor(o.z / 210)), c = new THREE.Color(); this.lots = Object.values(by).map(a => { const im = new THREE.InstancedMesh(this.nets[a[0].k][0].geometry, mat, a.length), lights = new THREE.InstancedMesh(this.nets[a[0].k][1].geometry, this.dim ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .2, color: 0x999999 }), a.length); a.forEach((o, i) => { this.m4.makeRotationY(o.yaw).setPosition(o.x, o.y + .02, o.z); im.setMatrixAt(i, this.m4); lights.setMatrixAt(i, this.m4); im.setColorAt(i, c.set(PAINT[o.v * PAINT.length | 0])); }); im.castShadow = im.receiveShadow = true; for (const m of [im, lights]) { m.computeBoundingSphere(); m.visible = false; scene.add(m); } const s = im.boundingSphere.center; return { m: [im, lights], x: s.x, z: s.z }; });
+  }
+  show(eye) { for (const l of this.lots) { const d = Math.abs(l.x - eye.x) + Math.abs(l.z - eye.z); l.m[0].visible = d < 420; l.m[1].visible = d < 300; l.m[0].castShadow = d < 190; } }
   // Rechte Fahrspur: auf der Schnellstraße zwei je Richtung
   lat(o) { return -o.dir * (o.e.kind === 'fast' ? (o.fast ? 2.4 : 6.6) : o.e.half * .48); }
   pose(e, s, dir, lat) { const f = clamp(s / e.ds, 0, e.n - 1.001), i = Math.floor(f), u = f - i, m = a => a[i] + (a[i + 1] - a[i]) * u, tx = m(e.tx), tz = m(e.tz); return { x: m(e.x) + tz * lat, z: m(e.z) - tx * lat, y: m(e.y), yaw: Math.atan2(tx * dir, tz * dir), tx: tx * dir, tz: tz * dir }; }
@@ -41,13 +47,15 @@ export class Traffic {
   gap(e, n) { return Math.max(...n.out.map(([q]) => q.half)) + 5; }
   update(dt, me) {
     if (!this.on) return; this.tick++; const slow = this.tick % 8 === 0, items = this.items;
-    if (this.tick % 30 === 0) for (const o of items) { if (o.mode === 'off') { this.spawn(o, me, this.first); continue; } const d = Math.hypot(o.car.x - me.x, o.car.z - me.z); if (d > 760 || (o.mode === 'free' && o.t > 6 && d > 140)) o.mode = 'off'; } if (this.tick % 240 === 0) this.first = false;
+    if (this.tick % 30 === 0) for (const [i, o] of items.entries()) { if (o.mode === 'off') { if (i < (this.M.town(me.x, me.z) > .5 ? 34 : 18)) this.spawn(o, me, this.first); continue; } const d = Math.hypot(o.car.x - me.x, o.car.z - me.z); if (d > 760 || (o.mode === 'free' && o.t > 6 && d > 140)) o.mode = 'off'; } if (this.tick % 240 === 0) this.first = false;
     for (const o of items) {
       if (o.mode === 'off') continue; const c = o.car; o.prev = [c.x, c.z, c.yaw, o.y];
       if (o.mode === 'free') { o.t += dt; const v = Math.hypot(c.vx, c.vz), f = Math.max(0, 1 - 6.5 * dt / Math.max(v, .1)); c.vx *= f; c.vz *= f; c.r *= 1 - 1.6 * dt; c.x += c.vx * dt; c.z += c.vz * dt; c.yaw += c.r * dt; o.y += (this.M.land(c.x, c.z) - o.y) * Math.min(1, dt * 12); }
       else {
-        if (slow) { const i = clamp(Math.round(o.s / o.e.ds) + o.dir * Math.ceil(o.v * .9 / o.e.ds), 0, o.e.n - 1); o.want = o.mode === 'turn' ? o.lim : Math.min(o.e.v * o.k0, Math.sqrt(3 / Math.max(1e-4, Math.abs(o.e.k[i])))); if (o.mode === 'road') { const rest = (o.dir > 0 ? o.e.L - o.s : o.s), n = o.dir > 0 ? o.e.b : o.e.a; if (n.out.length > 2) o.want = Math.min(o.want, Math.sqrt(81 + 2 * 2.6 * Math.max(0, rest - 14))); }
-          const sy = Math.sin(c.yaw), cy = Math.cos(c.yaw), see = (x, z, vx, vz) => { const dx = x - c.x, dz = z - c.z, a = dx * sy + dz * cy; if (a < 2 || a > 9 + o.v * 1.6 || Math.abs(dx * cy - dz * sy) > 1.9) return; o.want = Math.min(o.want, Math.max(0, vx * sy + vz * cy) + Math.max(0, a - 8) * .4); }; see(me.x, me.z, me.vx, me.vz); for (const b of items) if (b !== o && b.mode !== 'off') see(b.car.x, b.car.z, b.car.vx, b.car.vz); }
+        if (slow) { const i = clamp(Math.round(o.s / o.e.ds) + o.dir * Math.ceil(o.v * .9 / o.e.ds), 0, o.e.n - 1); o.want = o.mode === 'turn' ? o.lim : Math.min(o.e.v * o.k0, Math.sqrt(3 / Math.max(1e-4, Math.abs(o.e.k[i])))); if (o.mode === 'road') { const rest = (o.dir > 0 ? o.e.L - o.s : o.s), n = o.dir > 0 ? o.e.b : o.e.a; if (n.out.length > 2) o.want = Math.min(o.want, Math.sqrt(81 + 2 * 2.6 * Math.max(0, rest - 14)));
+            // Ampel: vor der Haltelinie stehen, bei Gelb nur weiter, wenn Bremsen nicht mehr reicht
+            if (this.signals?.has(n.id) && rest > STOP - 1.2 && rest < 90) { const j = o.dir > 0 ? o.e.n - 4 : 3, c = this.signals.color(n.id, Math.abs(o.e.tx[j]) > .7); if (c === 'r' || c === 'a' || c === 'y' && rest - STOP > o.v * o.v / 9) o.want = Math.min(o.want, Math.sqrt(2 * 2.8 * Math.max(0, rest - STOP))); } }
+          const sy = Math.sin(c.yaw), cy = Math.cos(c.yaw), see = (x, z, vx, vz, w = 0) => { const dx = x - c.x, dz = z - c.z, a = dx * sy + dz * cy; if (a < 2 || a > 9 + o.v * 1.6 || Math.abs(dx * cy - dz * sy) > 1.9 + w) return; o.want = Math.min(o.want, Math.max(0, vx * sy + vz * cy) + Math.max(0, a - 8) * .4); }; see(me.x, me.z, me.vx, me.vz); o.jam = o.mode === 'turn' && o.v < .4 ? (o.jam ?? 0) + 8 * dt : 0; if (o.jam < 7) for (const b of items) if (b !== o && b.mode !== 'off') see(b.car.x, b.car.z, b.car.vx, b.car.vz); for (const b of this.people) if (b.road && Math.abs(b.x - c.x) < 30 && Math.abs(b.z - c.z) < 30) see(b.x + b.vx * .6, b.z + b.vz * .6, 0, 0, 1.4); }
         const w = o.want ?? o.v; o.v += clamp(w - o.v, -6.5 * dt, 2.2 * dt); let p;
         if (o.mode === 'turn') { o.bs += o.v * dt; const t = Math.min(1, o.bs / o.bl), u = 1 - t, B = o.bez, g = j => u * u * u * B[0][j] + 3 * u * u * t * B[1][j] + 3 * u * t * t * B[2][j] + t * t * t * B[3][j], h = j => 3 * u * u * (B[1][j] - B[0][j]) + 6 * u * t * (B[2][j] - B[1][j]) + 3 * t * t * (B[3][j] - B[2][j]); p = { x: g(0), z: g(1), y: o.y0 + (o.y1 - o.y0) * t, yaw: Math.atan2(h(0), h(1)) }; if (t >= 1) o.mode = 'road'; }
         else { o.s += o.dir * o.v * dt; const n = o.dir > 0 ? o.e.b : o.e.a; p = this.pose(o.e, o.s, o.dir, this.lat(o)); if ((o.dir > 0 ? o.e.L - o.s : o.s) < this.gap(o.e, n)) this.turn(o); }

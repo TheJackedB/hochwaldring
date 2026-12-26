@@ -4,6 +4,8 @@ import { LAKE, EVENTS, PLACES, CITY, SIZE } from './map.js';
 import { Batch, at, box, gantry, CON, MET, W, WOOD, PAINT } from './props.js';
 import { routeTrack } from './track.js';
 import { Traffic } from './traffic.js';
+import { Signals } from './signals.js';
+import { People } from './people.js';
 import { Navi } from './navi.js';
 import { rng } from './rand.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, G = 9.81;
@@ -12,7 +14,7 @@ const cr = v => Math.round(v).toLocaleString('de-DE') + ' CR';
 export class Roam {
   // o: { say, view } Meldungen
   constructor(scene, M, world, career, say) {
-    Object.assign(this, { M, world, career, say }); this.traffic = new Traffic(scene, M); this.traffic.pieces = world.roads.list.filter(p => p.e.v); this.dest = null; this.T = null; this.chain = { pts: 0, t: 0, name: '' }; this.fly = null; this.place = ''; this.near = null; this.boom = []; const r = rng(2026), P = (e, i, lat) => [e.x[i] + e.tz[i] * lat, e.z[i] - e.tx[i] * lat];
+    Object.assign(this, { M, world, career, say }); this.pieces = world.roads.list.filter(p => p.e.v); this.dest = null; this.T = null; this.chain = { pts: 0, t: 0, name: '' }; this.fly = null; this.place = ''; this.near = null; this.boom = []; const r = rng(2026), P = (e, i, lat) => [e.x[i] + e.tz[i] * lat, e.z[i] - e.tx[i] * lat];
     // Blitzer: Mitte der Überlandstraßen; drei Tempostufen je Straßenart
     this.cams = M.edges.filter(e => e.kind !== 'city' && e.kind !== 'air' && e.L > 1900).map(e => { const i = Math.round(e.n * .43), [x, z] = P(e, i, -(e.half + 1.6)); return { id: e.a.id + '-' + e.b.id, e, i, x: e.x[i], z: e.z[i], px: x, pz: z, y: e.y[i], v: { fast: [200, 235, 270], land: [140, 175, 210], pass: [90, 115, 140] }[e.kind] }; });
     // Bonustafeln neben den Straßen
@@ -23,6 +25,8 @@ export class Roam {
     this.jumps.forEach((j, i) => { j.id = i; j.s = Math.sin(j.yaw); j.c = Math.cos(j.yaw); }); this.props(scene);
     for (const e of EVENTS) { const p = M.loop(e.via); e.points = p; e.x = p[0][0]; e.z = p[0][1]; e.y = p[0][2]; let L = 0; for (let i = 1; i < p.length; i++) L += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); e.km = L / 1000; }
     for (const p of PLACES) { const n = M.nodes[p.node]; p.x = n.x; p.z = n.z; }
+    // Stadtleben zuletzt, damit neue Hindernisse keine Tafeln und Schanzen verschieben
+    M.furnish(); this.signals = new Signals(scene, M, world.parts); this.traffic = new Traffic(scene, M); this.traffic.pieces = this.pieces; this.traffic.signals = this.signals; this.people = new People(scene, M, this.signals, world.town.tables); this.traffic.people = this.people.items;
     this.mini = null; this.route = null; this.off = 0; this.navi = null;
   }
   props(scene) {
@@ -66,12 +70,16 @@ export class Roam {
   // Zurück auf die nächste Straße, in Fahrtrichtung auf der rechten Spur
   rescue(k, x = k.x, z = k.z) { const { e, i } = this.M.nearest(x, z, q => q.kind !== 'air'), d = Math.sin(k.yaw) * e.tx[i] + Math.cos(k.yaw) * e.tz[i] >= 0 ? 1 : -1; this.set(k, e, i, d); }
   set(k, e, i, d = 1) { i = clamp(i, Math.min(5, e.n >> 1), Math.max(e.n - 6, e.n >> 1)); const lat = -d * e.half * .48; k.place(e.x[i] + e.tz[i] * lat, e.z[i] - e.tx[i] * lat, Math.atan2(e.tx[i] * d, e.tz[i] * d)); k.q = this.step(k, 1e-3, { type: 'dry', level: 0 }, null, false); k.vv = 0; this.fly = null; this.chain.pts = 0; }
-  goto(k, p) { const [e, d] = this.M.nodes[p.node ?? p.via[0]].out.find(([q]) => q.kind !== 'air'); this.set(k, e, Math.round((d > 0 ? 26 : e.L - 26) / e.ds), d); this.traffic.reset(); }
+  goto(k, p) { const [e, d] = this.M.nodes[p.node ?? p.via[0]].out.find(([q]) => q.kind !== 'air'); this.set(k, e, Math.round((d > 0 ? 26 : e.L - 26) / e.ds), d); this.traffic.reset(); this.people.reset(); }
   // ---------- Ziel und Weg
   target(k, p) { if (!p) { this.dest = this.T = this.navi = null; this.goal.visible = false; return; } this.dest = p; const n = this.M.nodes[p.node ?? p.via[0]], pts = this.M.guide(k.x, k.z, n.id); if (!pts || pts.length < 6) { this.target(k, null); this.say('Du bist schon da', 2); return; } this.T = routeTrack(pts, false, false); this.off = 0; this.goal.position.set(n.x, n.y, n.z); this.goal.visible = true; return this.T; }
+  // Ampeln, Verkehr und Fußgänger. racers: Autos im Rennen, dann bleibt die Fahrbahn frei
+  life(dt, k, racers) {
+    this.signals.t += dt; if (!racers) this.traffic.update(dt, k); this.lag = (this.lag ?? 0) + dt; this.beat = (this.beat ?? 0) + 1; if (this.beat % 4) return; const cars = racers ?? [k, ...this.traffic.items.filter(o => o.mode === 'free').map(o => o.car)]; this.people.update(this.lag, k, cars, !!racers); this.lag = 0;
+  }
   // ---------- Herausforderungen des Spielers, je Rechenschritt
   play(dt, k) {
-    const C = this.career, w = C.world, kmh = k.speed * 3.6; this.traffic.update(dt, k); this.clock = (this.clock ?? 0) + 1;
+    const C = this.career, w = C.world, kmh = k.speed * 3.6; this.life(dt, k, null); this.clock = (this.clock ?? 0) + 1;
     if (this.traffic.crash) { if (this.traffic.crash > 3) this.chain.pts = 0; this.traffic.crash = 0; }
     if (this.smash) { const b = this.smash; this.smash = null; this.boom.push(b); w.boards.push(b.id); const all = w.boards.length === this.boards.length; C.gain('Bonustafel', all ? 10400 : 400, 25); this.say(all ? `Alle Bonustafeln gefunden! +${cr(10400)}` : `Bonustafel ${w.boards.length} von ${this.boards.length}: +${cr(400)}`, 3); }
     // Sprungweite: vom Abheben bis zur Landung
@@ -92,11 +100,11 @@ export class Roam {
   star(kind, id, n, text, steps) { const w = this.career.world[kind], old = w[id] ?? 0, next = steps[n]; if (n > old) { w[id] = n; this.career.gain(text, 500 * (n - old), 40 * (n - old)); } this.say(`${text}, ${n} von 3 Sternen${n > old ? `: +${cr(500 * (n - old))}` : next ? `. Nächster ab ${next}` : ''}`, 4); }
   where(k) { const r = k.rd, M = this.M; if (r && r.d < 25) { const p = PLACES.find(p => Math.hypot(p.x - k.x, p.z - k.z) < 260); return r.e.name + (r.e.kind === 'city' ? ', Neustadt' : p && p.id !== 'ring' && p.name !== r.e.name ? ', ' + p.name : ''); } return M.woods(k.x, k.z, M.land(k.x, k.z)) > .5 ? 'Im Wald' : k.Yb > 420 ? 'Hochgebirge' : 'Abseits der Straße'; }
   // ---------- Rennen in der Welt
-  race(ev) { this.traffic.on = false; this.T0 = routeTrack(ev.points, true, true); const p = this.T0.at(1); this.gate.position.set(p.x, p.y, p.z); this.gate.rotation.y = p.yaw; this.gate.visible = true; for (const m of this.pillars) m.visible = false; this.goal.visible = false; return this.T0; }
+  race(ev) { this.traffic.on = false; this.T0 = routeTrack(ev.points, true, true); const p = this.T0.at(1); this.gate.position.set(p.x, p.y, p.z); this.gate.rotation.y = p.yaw; this.gate.visible = true; for (const m of this.pillars) m.visible = false; this.goal.visible = false; this.people.reset(); return this.T0; }
   // Die fünf nächsten Autos des Verkehrs bekommen Motorgeräusch
   sounds(k) { return this.traffic.items.filter(o => o.mode !== 'off').map(o => [Math.hypot(o.car.x - k.x, o.car.z - k.z), o.car]).sort((a, b) => a[0] - b[0]).slice(0, 5).map(a => a[1]); }
-  free() { this.traffic.on = true; this.traffic.reset(); this.gate.visible = false; }
-  update(f, eye, racing) { this.traffic.draw(f); this.pillars.forEach((m, i) => { const e = EVENTS[i], d = Math.hypot(e.x - eye.x, e.z - eye.z); m.visible = !racing && d < 1500; m.position.set(e.x, e.y, e.z); }); }
+  free() { this.traffic.on = true; this.traffic.reset(); this.people.reset(); this.gate.visible = false; }
+  update(f, eye, racing) { this.traffic.draw(f); this.traffic.show(eye); this.people.draw((this.lag ?? 0) + (f - 1) / 120, eye); this.signals.time.value = this.signals.t; this.pillars.forEach((m, i) => { const e = EVENTS[i], d = Math.hypot(e.x - eye.x, e.z - eye.z); m.visible = !racing && d < 1500; m.position.set(e.x, e.y, e.z); }); }
   // ---------- Karte im Fahrtfenster: Straßen ringsum in Fahrtrichtung, oben Abbiegehinweis oder Straßenname. 380 x 300
   draw(g, me, pace) {
     const k = me.car, X = 190, Y = 236, sc = .5, sy = Math.sin(k.yaw), cy = Math.cos(k.yaw), pt = (x, z) => { const dx = x - k.x, dz = z - k.z; return [X - (dx * cy - dz * sy) * sc, Y - (dx * sy + dz * cy) * sc]; };

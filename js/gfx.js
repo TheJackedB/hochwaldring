@@ -70,11 +70,12 @@ export const blades = () => cutout(2048, 512, (g, w, h) => { const r = rng(6), W
 // ---------- Nässe, Schnee, Pfützen als Zusatz zu MeshStandardMaterial
 // Weiches Rauschen kommt aus einer Textur: ein Zugriff statt vier Berechnungen, der Boden braucht es bis zu 15-mal je Bildpunkt
 U.uNoise = { value: (() => { const r = rng(77), t = new THREE.DataTexture(Uint8Array.from({ length: 65536 }, () => r() * 256), 256, 256, THREE.RedFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })() };
-const NOISE = `uniform highp sampler2D uNoise;float hh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}float nn(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return textureLod(uNoise,(i+f+.5)/256.,0.).r;}`;
+export const NOISE = `uniform highp sampler2D uNoise;float hh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}float nn(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return textureLod(uNoise,(i+f+.5)/256.,0.).r;}`;
 // Oberflächen aus js/pbr.js. Jede liegt in zwei Größen übereinander: 5 m mit feinem Relief, 80 m für große Formen und Flecken.
 // Gewachsene Böden (Gras, Laub, Ufer, Schnee) in groß nur als weiche Flecken, sonst würden Halme meterlang.
 export const LAKE = THEME.lake ?? { x: 0, z: 0, rx: 1, rz: 1, y: -900 };
-const f1 = v => v.toFixed(4), SURF = `precision highp sampler2DArray;uniform sampler2DArray uA,uB;const float MEAN[${ALBEDO.length}]=float[](${ALBEDO.map(f1).join(',')});
+const f1 = v => v.toFixed(4);
+export const SURF = `precision highp sampler2DArray;uniform sampler2DArray uA,uB;const float MEAN[${ALBEDO.length}]=float[](${ALBEDO.map(f1).join(',')});
 struct Sf{vec3 c;float h;vec2 g;float r;float o;};
 Sf two(float k,vec2 p,vec2 dx,vec2 dy,float s,float fade,float soft){vec3 u=vec3(p/s,k);vec4 a=textureGrad(uA,u,dx/s,dy/s),b=textureGrad(uB,u,dx/s,dy/s);vec2 q=vec2(-p.y,p.x)/80.+.37;float l=max(soft,.5*log2(max(dot(dx,dx),dot(dy,dy))*163.84+1e-9));vec4 A=textureLod(uA,vec3(q,k),l),B=uFine>0.||soft==0.?textureLod(uB,vec3(q,k),l):vec4(.5,.5,0.,1.);
  float m=dot(A.rgb*A.rgb,vec3(.2126,.7152,.0722))/MEAN[int(k)];vec2 G=(B.xy-.5)*4.;Sf r;r.c=a.rgb*a.rgb*mix(1.,m,soft>0.?.9:.6);r.h=a.a;r.g=(b.xy-.5)*4.*fade+vec2(G.y,-G.x)*(soft>0.?.5:.75);r.r=mix(.95,b.z,max(fade,.35));r.o=mix(1.,b.w,.4+.6*fade)*mix(1.,B.w,.6);return r;}
@@ -106,9 +107,9 @@ const GROUND = `vec3 gN=normalize(vWN),gG=vec3(0.),px_=dFdx(vWP),py_=dFdy(vWP);f
  if(wR>.03){vec3 c,g;float h,r,o;tri(0.,vWP,gN,px_,py_,5.,1.-smoothstep(60.,420.,gD),0.,c,h,g,r,o);sC+=c*${v3(THEME.rock)}*${THEME.strata ? 'mix(vec3(.62,.6,.66),vec3(1.35,1.25,1.15),nn(vec2(vWP.y*.19+nn(p*.012)*2.5,7.))*.65+.35*nn(vec2(vWP.y*.9+nn(p*.03)*2.,3.)))*' : ''}wR;gG+=g*wR;sR+=r*wR;sO+=o*wR;}
  sC*=1.-.5*damp*wL;sR=mix(sR,.12,damp*wL*.8);sC*=1.-uWet*.35*(1.-wS);sR*=1.-uWet*.4;${THEME.strata ? "sR=max(sR,.86);" : ""}
  sC*=.8+.4*nn(p*.013); }`;
-// Bauteile: Attribut ml nennt die Oberfläche, ab 20 mit Lack in Vertexfarbe darüber, der an Kratzern und Kanten abplatzt
-const PARTS = `vec3 gN=normalize(vWN),gG,sC,px_=dFdx(vWP),py_=dFdy(vWP);float gD=distance(vWP,cameraPosition),sR,sO,sH,bare=1.,lk=vMl>19.5?vMl-20.:vMl;tri(floor(lk+.5),vWP,gN,px_,py_,lk>6.5&&lk<7.5?2.:5.,1.-smoothstep(15.,90.,gD),lk>7.5?4.:0.,sC,sH,gG,sR,sO);
-if(vMl>19.5){float w=nn(vWP.xy*2.1+vWP.z*1.7)*.5+nn(vWP.zy*7.+vWP.x*5.)*.3+nn(vWP.xz*21.+vWP.y*19.)*.2;bare=smoothstep(.76,.79,w+(1.-sH)*.09);float l=dot(sC,vec3(.33))/MEAN[int(lk+.5)];sC=mix(vColor.rgb*mix(1.,l,.35),sC*(lk>6.5?1.:.8),bare);sR=mix(.42+.2*w,sR,bare);gG*=mix(.35,1.,bare);}else sC*=vColor.rgb;
+// Bauteile: Attribut ml nennt die Oberfläche, ab 20 mit Lack in Vertexfarbe darüber, der an Kratzern und Kanten abplatzt, ab 40 mit frischem Lack
+const PARTS = `vec3 gN=normalize(vWN),gG,sC,px_=dFdx(vWP),py_=dFdy(vWP);float gD=distance(vWP,cameraPosition),sR,sO,sH,bare=1.,lk=mod(vMl+.01,20.);tri(floor(lk+.5),vWP,gN,px_,py_,lk>6.5&&lk<7.5?2.:5.,1.-smoothstep(15.,90.,gD),lk>7.5?4.:0.,sC,sH,gG,sR,sO);
+if(vMl>19.5){float w=nn(vWP.xy*2.1+vWP.z*1.7)*.5+nn(vWP.zy*7.+vWP.x*5.)*.3+nn(vWP.xz*21.+vWP.y*19.)*.2;bare=vMl>39.5?0.:smoothstep(.76,.79,w+(1.-sH)*.09);float l=dot(sC,vec3(.33))/MEAN[int(lk+.5)];sC=mix(vColor.rgb*mix(1.,l,.35),sC*(lk>6.5?1.:.8),bare);sR=mix(.42+.2*w,sR,bare);gG*=mix(.35,1.,bare);}else sC*=vColor.rgb;
 sC*=1.-.35*smoothstep(.5,.8,nn(vec2(vWP.x+vWP.z,vWP.y*.12)*2.3))*step(abs(gN.y),.5);`;
 // Fahrbahnmarkierung im Shader: Art 1 Landstraße, 2 Schnellstraße, 3 Startbahn, 4 Stadt; Nachkommastelle blendet vor Kreuzungen aus
 const LINES = `{float hw=vTk.z,la=abs(vTk.x-.5)*2.*hw,al=vTk.y,ty=floor(vTk.w+.01),on=clamp((vTk.w-ty)*2.,0.,1.),pw=max(fwidth(vTk.x)*2.*hw,.004),w=0.;
