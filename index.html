@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Hochwaldring Rennsimulation</title>
-<meta name="claude:search" content="3D racing simulator played in the browser on a PC with keyboard or gamepad. Drive a GT car on a fictional forest circuit against five computer opponents or alone in a time trial against your own ghost. Realistic tyre, weight transfer and downforce model, late-afternoon light, German interface. Also: Rennspiel, Autorennen, sim racing, car game.">
+<meta name="claude:search" content="3D racing simulator played in the browser on a PC with keyboard or gamepad. Drive a GT car on a fictional forest circuit against five computer opponents or alone in a time trial against your own ghost. Realistic tyre, weight transfer and downforce model, sun, rain with reflecting puddles or snow, German interface. Also: Rennspiel, Autorennen, sim racing, car game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@500;600;800&display=swap">
 <style>
@@ -65,6 +65,7 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,t
   <div id="raceopt" style="display:grid;gap:14px">
   <fieldset><legend>Gegner</legend><div class="seg"><label><input type="radio" name="diff" id="d-0" value="0"><span>Leicht</span></label><label><input type="radio" name="diff" id="d-1" value="1" checked><span>Mittel</span></label><label><input type="radio" name="diff" id="d-2" value="2"><span>Schwer</span></label></div></fieldset>
   <fieldset><legend>Runden</legend><div class="seg"><label><input type="radio" name="laps" id="l-1" value="1"><span>1</span></label><label><input type="radio" name="laps" id="l-3" value="3" checked><span>3</span></label><label><input type="radio" name="laps" id="l-5" value="5"><span>5</span></label><label><input type="radio" name="laps" id="l-10" value="10"><span>10</span></label></div></fieldset></div>
+  <fieldset id="wxopt"><legend>Wetter</legend><div class="seg"><label><input type="radio" name="weather" id="w-dry" value="dry" checked><span>Sonne</span></label><label><input type="radio" name="weather" id="w-rain" value="rain"><span>Regen</span></label><label><input type="radio" name="weather" id="w-snow" value="snow"><span>Schnee</span></label></div></fieldset>
   <p id="timeopt" hidden></p>
   <div id="net" hidden>
     <div id="netform"><label>Dein Name<input id="nm" class="txt" maxlength="14" autocomplete="nickname"></label>
@@ -82,6 +83,7 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,t
   <button class="go" id="start">Losfahren</button>
   <fieldset><legend>Fahrhilfen</legend><div class="aids"><label><input type="checkbox" id="abs" checked>ABS</label><label><input type="checkbox" id="tc" checked>Traktionskontrolle</label><label><input type="checkbox" id="auto" checked>Automatik</label><label><input type="checkbox" id="steerAid" checked>Gegenlenkhilfe</label><label><input type="checkbox" id="esp" checked>ESP</label><label><input type="checkbox" id="blur" checked>Tempo-Effekte</label></div></fieldset>
   <fieldset><legend>Lack</legend><div class="sw" id="sw"></div></fieldset>
+  <fieldset><legend>Grafik</legend><div class="seg"><label><input type="radio" name="gfx" id="g-0" value="0"><span>Niedrig</span></label><label><input type="radio" name="gfx" id="g-1" value="1"><span>Mittel</span></label><label><input type="radio" name="gfx" id="g-2" value="2" checked><span>Hoch</span></label></div></fieldset>
   <label class="vol">Lautstärke <input type="range" id="vol" min="0" max="100" value="60"></label>
   <dl class="keys"><dt>W S / ↑ ↓</dt><dd>Gas, Bremse (im Stand: rückwärts)</dd><dt>A D / ← →</dt><dd>Lenken</dd><dt>Q E</dt><dd>Runter- und hochschalten</dd><dt>Leertaste</dt><dd>Handbremse</dd><dt>C</dt><dd>Kamera wechseln</dd><dt>R</dt><dd>Zurück auf die Strecke</dd><dt>Esc / P</dt><dd>Pause</dd></dl>
   <p style="font-size:14px">Gamepad: Stick lenkt, Trigger für Gas und Bremse, LB und RB schalten.</p>

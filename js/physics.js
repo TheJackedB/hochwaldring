@@ -157,7 +157,8 @@ export class Car {
 }
 
 // Streckenbezug: Untergrund je Rad, Steigung, Bodenwelle, Leitplanke
-export function applyTrack(car, track, dt) {
+// wx: { type, level } bestimmt Aquaplaning, Schnee neben der Spur und nasses Gras
+export function applyTrack(car, track, dt, wx = null) {
   const q = track.query(car.x, car.z, car.q);
   const sy = Math.sin(car.yaw), cy = Math.cos(car.yaw);
   const fl = sy * q.nx + cy * q.nz, ll = cy * q.nx - sy * q.nz; // Fahrzeugachsen auf Streckennormale (links)
@@ -170,7 +171,11 @@ export function applyTrack(car, track, dt) {
   for (const w of car.w) {
     const d = Math.abs(q.lat + w.x * fl + w.y * ll), e = track.half;
     w.surf = d < e ? 0 : d < e + 1.1 ? 1 : 2;
-    if (w.surf === 2) { w.mu = 0.62; w.drag = 0.08; off++; } else { w.mu = w.surf ? 0.94 : 1; w.drag = 0.012; }
+    w.water = 0; const lat = q.lat + w.x * fl + w.y * ll;
+    if (w.surf === 2) { w.mu = 0.62; w.drag = 0.08; off++; } else { w.mu = w.surf ? 0.94 : 1; w.drag = 0.012;
+      if (wx?.level) { const p = track.puddleAt(q.s + w.x * ft + w.y * lt, lat, wx.level), v = Math.abs(car.u); w.water = p; w.mu *= 1 - 0.42 * p * Math.min(1, Math.max(0, (v - 12) / 33)); w.drag += p * Math.min(0.05, v * 0.0012); if (w.surf) w.mu *= 0.85; }
+      if (wx?.type === 'snow') { if (Math.abs(lat - track.line[q.i]) > 2.4) w.mu *= 0.9; w.drag += 0.012; } }
+    if (w.surf === 2 && wx?.type === 'snow') w.mu = 0.85;
   }
   car.off = off;
   car.hit *= 0.9;

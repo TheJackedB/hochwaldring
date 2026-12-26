@@ -1,5 +1,6 @@
 // Strecke: Mittellinie aus Kontrollpunkten, Höhenprofil, Ideallinie und Tempoprofil.
 import { SPEC, G, RHO } from './physics.js';
+import { puddleMap } from './weather.js';
 const PTS = [[150, 0], [420, 0], [690, 0], [860, 40], [900, 170], [800, 240], [660, 235], [560, 240], [525, 285], [560, 330], [660, 345], [780, 380], [860, 470], [950, 560], [1040, 680], [1030, 850], [900, 960], [720, 960], [600, 870], [520, 740], [400, 680], [290, 750], [280, 900], [340, 1060], [270, 1200], [90, 1250],
   [-90, 1200], [-150, 1060], [-90, 920], [20, 800], [10, 670], [-110, 600], [-250, 650], [-330, 790], [-420, 950], [-580, 1010], [-740, 930], [-780, 760], [-690, 650], [-620, 610], [-600, 540], [-540, 490], [-530, 420], [-600, 360], [-720, 320], [-850, 220], [-850, 70], [-720, 0], [-450, 0], [-150, 0]];
 const mod = (a, n) => ((a % n) + n) % n;
@@ -50,7 +51,7 @@ export function buildTrack() {
     return { i, s: (i + f) * ds, lat, y: m(y), tx: ex, tz: ez, nx: ez, nz: -ex, grade: g0 + (g1 - g0) * f, wallL: m(T.wallL), wallR: m(T.wallR) };
   };
   T.at = (s, lat = 0) => { const p = mod(s, L) / ds, i = Math.floor(p) % N, f = p - Math.floor(p), j = (i + 1) % N, m = a => a[i] + (a[j] - a[i]) * f; const ex = m(tx), ez = m(tz); return { i, x: m(x) + ez * lat, z: m(z) - ex * lat, y: m(y), tx: ex, tz: ez, yaw: Math.atan2(ex, ez) }; };
-  racingLine(T);
+  racingLine(T); puddleMap(T);
   return T;
 }
 function resample(p, step) {
@@ -76,8 +77,11 @@ function racingLine(T) {
     const a = mod(i - H, N), b = (i + H) % N, ax = lx(i) - lx(a), az = lz(i) - lz(a), bx = lx(b) - lx(i), bz = lz(b) - lz(i);
     lk[i] = Math.asin((az * bx - ax * bz) / (Math.hypot(ax, az) * Math.hypot(bx, bz))) / ((Math.hypot(ax, az) + Math.hypot(bx, bz)) / 2);
   }
-  // Tempoprofil: Kurvenlimit, dann rückwärts bremsen und vorwärts beschleunigen
-  const mu = 1.42, aero = 0.5 * RHO * SPEC.cla / SPEC.m, v = T.speed = new Float64Array(N);
+  speedProfile(T);
+}
+// Tempoprofil für einen Gripfaktor: Kurvenlimit, dann rückwärts bremsen und vorwärts beschleunigen
+export function speedProfile(T, grip = 1) {
+  const { N, ds, lineK: lk } = T, mu = 1.42 * grip, aero = 0.5 * RHO * SPEC.cla / SPEC.m, v = T.speed = new Float64Array(N);
   const vert = Array.from({ length: N }, (_, i) => (T.y[(i + 5) % N] - 2 * T.y[i] + T.y[mod(i - 5, N)]) / (25 * ds * ds));
   for (let i = 0; i < N; i++) { const d = Math.abs(lk[i]) - mu * (aero + vert[i]); v[i] = d > 1e-4 ? Math.min(84, Math.sqrt(mu * G / d)) : 84; }
   const room = (i, s) => { const c = mu * (G + aero * s * s), l = lk[i] * s * s; return Math.sqrt(Math.max(0, c * c - l * l)); };

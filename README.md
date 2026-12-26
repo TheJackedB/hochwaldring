@@ -20,5 +20,7 @@ Test: `node test/online.cjs` (Anleitung im Dateikopf).
 | `js/ai.js` | Gegner |
 | `js/net.js` | Online-Verbindung, Lobby, Weiterleitung |
 | `js/world.js`, `js/carmodel.js` | Landschaft und Automodell |
+| `js/weather.js` | Wetter, Grip (`WEATHER`), Pfützenkarte |
+| `js/gfx.js` | Texturen, Nässe- und Schnee-Shader, Spiegelungen, Niederschlag |
 | `js/speedfx.js` | Radiale Bewegungsunschärfe |
 | `js/main.js` | Eingabe, Rennablauf, Kamera, HUD; Gegnertempo in `PACE` |
