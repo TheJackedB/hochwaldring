@@ -1,0 +1,4 @@
+// Kleiner Entwicklungsserver: npm start
+import http from 'node:http'; import fs from 'node:fs/promises'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const root = path.dirname(fileURLToPath(import.meta.url)), type = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' }, port = process.env.PORT || 5173;
+http.createServer(async (q, r) => { const f = path.join(root, path.normalize(decodeURIComponent(q.url.split('?')[0])).replace(/\/$/, '/index.html')); try { if (!f.startsWith(root + path.sep)) throw 0; const d = await fs.readFile(f); r.writeHead(200, { 'content-type': type[path.extname(f)] || 'application/octet-stream' }); r.end(d); } catch { r.writeHead(404); r.end(); } }).listen(port, '127.0.0.1', () => console.log(`http://localhost:${port}`));
