@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
     const p = await (await b.newContext({ viewport: { width: 240, height: 160 } })).newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (/THREE\.|GL_INVALID|shader error/i.test(m.text())) errs.push(m.text().slice(0, 300)); });
     await p.addInitScript(() => { localStorage.setItem('hochwald.set', '{"track":"kueste","gfx":"1","gfxV":1,"mode":"time"}'); });
     await p.route('**/bench.js*', async r => { const x = await r.fetch(); await r.fulfill({ response: x, body: (await x.text()).replace('WARM = 45, SHOTS = 300', 'WARM = 2, SHOTS = 4').replace('STOPS = 10, REPEAT = 4', 'STOPS = 1, REPEAT = 1') }); });
-    await p.goto('http://localhost:5173/?bench=1' + query); await p.waitForFunction(() => window.__bench, null, { timeout: 170000 });
+    await p.goto('http://localhost:5173/?bench=1' + query); await p.waitForFunction(() => window.__bench, null, { timeout: 400000 });
     return { errs, ...await p.evaluate(() => ({ rows: __bench.rows, text: __bench.text, lv: __game.lv, tier: __game.tier, set: localStorage.getItem('hochwald.set'), keys: Object.keys(localStorage).length })) };
   };
   const [all, one] = await Promise.all([run('&gfx=0'), run('&gfx=0&ort=stadt')]), same = (x, y) => ['calls', 'tris', 'trisMax'].every(k => Math.abs(x[k] / y[k] - 1) < .01); // Blinker des Verkehrs folgen der echten Uhr

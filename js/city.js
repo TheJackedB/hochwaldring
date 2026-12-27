@@ -4,6 +4,7 @@ import { patch } from './gfx.js';
 import { at, box, CON, MET, WOOD, W } from './props.js';
 import { facadeMaterial, shopMaterial, shopTextures, STYLE, GROUND, SHOPS, BRAND } from './facade.js';
 import { CITY, inSite } from './map.js';
+import { STREET, Pile } from './models.js';
 const PAINT = 40 + MET, PLASTER = 40 + CON; // frisch gestrichen, ohne Abplatzer
 const hash = (a, b = 0) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 const TONE = [[0xb5a88f, 0xa8a49a, 0xc0ab86, 0x9d8d7c, 0xb39a8a, 0xa9b0a4], [0x7a3b28, 0x8a4a32, 0x6a3428, 0x94604a, 0x5e4a42], [0xb9b4a8, 0xa9b2b6, 0xc2b39a, 0xb08a70, 0x9aa39a], [0x8a8d92, 0x5a626c, 0xa39a8c, 0x6c6f72], [0x4a5258, 0x5a564c, 0x3c464e], [0xb8ab92, 0xa89c88, 0xc0b8a8, 0x9a9184]];
@@ -37,7 +38,7 @@ class Kit {
 class Panes { p = []; n = []; a = []; i = []; add(t, f, u0, u1, y0, y1, d, A, o) { const [nx, nz] = FACE[f], k = this.p.length / 3; for (const [u, y] of [[u0, y0], [u1, y0], [u1, y1], [u0, y1]]) { const [x, z] = spot(t, f, u, d); this.p.push(x - o[0], t.y + y - o[1], z - o[2]); this.n.push(nx, 0, nz); this.a.push(...A(u, y)); } this.i.push(k, k + 1, k + 2, k, k + 2, k + 3); } geo(name, s) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute(name, new THREE.Float32BufferAttribute(this.a, s)); g.setIndex(this.i); g.computeBoundingSphere(); return g; } }
 
 // ---------- Bauteile eines Hauses
-function dress(t, K, glass, signs) {
+function dress(t, K, glass, signs, J) {
   const D = design(t), S = STYLE[D.k], k = D.k, y0 = t.y, trim = [0xd8d0be, 0xb8b0a0, 0xc8c8c4, 0x9a9da0, 0x6a7278, 0xcfc6b2][k], iron = 0x23272b, R = (a, b) => hash(t.s * 13 + a, b);
   const put = (f, u0, u1, a, b, d0, d1, c, ml = PLASTER, un = true, T = t) => { const p = spot(T, f, u0, d0), q = spot(T, f, u1, d1); K.box(Math.min(p[0], q[0]), Math.max(p[0], q[0]), y0 + a, y0 + b, Math.min(p[1], q[1]), Math.max(p[1], q[1]), c, ml, un); };
   const ring = (P, a, b, o, c) => K.box(t.x - P[0] / 2 - o, t.x + P[0] / 2 + o, y0 + a, y0 + b, t.z - P[1] / 2 - o, t.z + P[1] / 2 + o, c, PLASTER);
@@ -70,12 +71,16 @@ function dress(t, K, glass, signs) {
       if (s.t === 3) for (let u = l + .3; u < r - .5; u += .8) { put(f, u, u + .7, .05, .55, .35, 1, 0x8a623c, WOOD, false); put(f, u + .05, u + .65, .55, .68 + .2 * hash(u, 3), .4, .95, [0xd8443a, 0xf0b429, 0x5a9a3a, 0xc75a9a, 0xe8792b][hash(u, 7) * 5 | 0], WOOD, false); } else if (s.t !== 4 && hash(s.u, t.s + 4) > .6) { put(f, d0 + .1, d0 + .75, .05, 1.05, 1.5, 1.56, 0x20242a, WOOD); put(f, d0 + .16, d0 + .69, .3, .98, 1.555, 1.57, 0xe9e2d2, PAINT); }
     } }
   for (const o of terraces(t)) { const { x, z, y } = o, N = 8, c = (i, r, h) => [x + Math.cos(i / N * 6.2832) * r, y + h, z + Math.sin(i / N * 6.2832) * r]; for (let i = 0; i < N; i++) { K.quad(c(i + 1, .36, .72), c(i, .36, .72), c(i, .36, .76), c(i + 1, .36, .76), 0xd8d4c8, PAINT); K.quad(c(i + 1, .36, .76), c(i, .36, .76), c(i, .01, .76), c(i + 1, .01, .76), 0xd8d4c8, PAINT); K.quad(c(i + 1, 1.25, 2.2), c(i, 1.25, 2.2), c(i, .03, 2.75), c(i + 1, .03, 2.75), i % 2 ? 0xefe6d2 : o.c, PLASTER); K.quad(c(i, 1.25, 2.19), c(i + 1, 1.25, 2.19), c(i + 1, .03, 2.7), c(i, .03, 2.7), 0xb8ab94, PLASTER); } K.box(x - .025, x + .025, y, y + 2.75, z - .025, z + .025, 0x8a8e90, MET, false); K.box(x - .22, x + .22, y, y + .05, z - .22, z + .22, 0x4a4c4c, CON, false);
+    if (J) { const [X, , Z] = K.o; for (const s of o.seats) J.add('chair', s.x - X, y - K.o[1], s.z - Z, s.yaw); J.add('table', x - X, y - K.o[1], z - Z, o.seats[0]?.yaw ?? 0); continue; }
     for (const s of o.seats) { const sx = Math.sin(s.yaw), sz = Math.cos(s.yaw); K.box(s.x - .21, s.x + .21, y + .42, y + .46, s.z - .21, s.z + .21, 0x8a5a34, WOOD); const bx = s.x - sx * .21, bz = s.z - sz * .21; K.box(bx - .02 - Math.abs(sz) * .19, bx + .02 + Math.abs(sz) * .19, y + .62, y + .88, bz - .02 - Math.abs(sx) * .19, bz + .02 + Math.abs(sx) * .19, 0x8a5a34, WOOD); for (const a of [-1, 1]) for (const b of [-1, 1]) K.box(s.x + a * .18 - .015, s.x + a * .18 + .015, y, y + .42, s.z + b * .18 - .015, s.z + b * .18 + .015, iron, MET, false); } }
 }
 // Bänke, Papierkörbe, Briefkästen und Haltestellen am Gehweg eines Blocks
-function furniture(B, K) {
+function furniture(B, K, J) {
   const E = CITY.step / 2 - 8.1, y = B.y + .06; for (let f = 0; f < 4; f++) { const [nx, nz] = FACE[f], put = (u, d, w, l, a, b, c, ml, un = false) => { const x = B.x + nx * (E - d) + nz * u, z = B.z + nz * (E - d) - nx * u, hx = nx ? l / 2 : w / 2, hz = nx ? w / 2 : l / 2; K.box(x - hx, x + hx, y + a, y + b, z - hz, z + hz, c, ml, un); };
-    for (let u = -70; u < 75; u += 17) { if (inSite(B.x + nx * E + nz * u, B.z + nz * E - nx * u)) continue; const h = hash(B.id + f * 3, u); if (h < .28) { for (let i = 0; i < 3; i++) put(u, .02 + i * .15, 1.8, .12, .42, .47, 0x8a5a34, WOOD, true); for (let i = 0; i < 2; i++) put(u, -.12, 1.8, .05, .58 + i * .17, .7 + i * .17, 0x8a5a34, WOOD); for (const q of [-.7, .7]) put(u + q, .15, .06, .5, 0, .42, 0x23272b, MET); } else if (h < .45) { put(u, 0, .42, .42, .12, .85, 0x3a5a44, PAINT); put(u, 0, .48, .48, .85, .92, 0x23272b, MET); put(u, 0, .1, .1, 0, .12, 0x23272b, MET); } else if (h < .53) { put(u, 0, .5, .4, .55, 1.4, 0xf0b81a, PAINT); put(u, 0, .08, .08, 0, .55, 0x3b4046, MET); put(u, -.205, .34, .01, 1.12, 1.18, 0x14181c, PAINT); }
+    for (let u = -70; u < 75; u += 17) { if (inSite(B.x + nx * E + nz * u, B.z + nz * E - nx * u)) continue; const h = hash(B.id + f * 3, u);
+      if (J && h < .95) { const set = (n, a = 0, d = 0, turn = 0, k = 1) => J.add(n, nx * (E - d) + nz * (u + a), y - B.y, nz * (E - d) - nx * (u + a), Math.atan2(nx, nz) + turn, k), v = hash(u, B.id + f); // Vorderseite zeigt zur Straße
+        if (h < .28) { set('bench', -.65, .1); set('bench', .65, .1); if (v > .5) set('bin', 1.75, .1, v * 6); } else if (h < .42) { set('bin', 0, .1, v * 6); if (v > .55) { set('bag', .62, .15, v * 9); if (v > .8) set('bag', .5, .6, v * 23, .85); } } else if (h < .56) set('hydrant', 0, -.15, 0, 1.05); else if (h < .66) set('box', 0, .3); continue; }
+      if (h < .28) { for (let i = 0; i < 3; i++) put(u, .02 + i * .15, 1.8, .12, .42, .47, 0x8a5a34, WOOD, true); for (let i = 0; i < 2; i++) put(u, -.12, 1.8, .05, .58 + i * .17, .7 + i * .17, 0x8a5a34, WOOD); for (const q of [-.7, .7]) put(u + q, .15, .06, .5, 0, .42, 0x23272b, MET); } else if (h < .45) { put(u, 0, .42, .42, .12, .85, 0x3a5a44, PAINT); put(u, 0, .48, .48, .85, .92, 0x23272b, MET); put(u, 0, .1, .1, 0, .12, 0x23272b, MET); } else if (h < .53) { put(u, 0, .5, .4, .55, 1.4, 0xf0b81a, PAINT); put(u, 0, .08, .08, 0, .55, 0x3b4046, MET); put(u, -.205, .34, .01, 1.12, 1.18, 0x14181c, PAINT); }
       else if (h > .95) { for (const q of [-1.9, 1.9]) for (const d of [.2, 1.4]) put(u + q, d, .07, .07, 0, 2.4, 0x3b4046, MET); put(u, .8, 4.2, 1.6, 2.4, 2.5, 0x3b4046, MET, true); put(u, 1.42, 3.8, .03, .3, 2.2, 0x9ab0b8, PAINT); put(u - .4, 1.15, 2.4, .35, .42, .48, 0x8a5a34, WOOD, true); put(u + 1.92, .8, .05, 1.1, .5, 2, 0x1d3557, PAINT); } } }
 }
 
@@ -85,7 +90,7 @@ export class Town {
     this.scene = scene; this.M = M; this.parts = parts; this.R = 300; this.want = []; this.pos = null; this.job = null; const list = M.towers, all = []; for (const t of list) design(t).parts.forEach((P, i) => all.push([t, P, i]));
     const geo = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), im = this.mass = new THREE.InstancedMesh(geo, facadeMaterial(), all.length), tb = new Float32Array(all.length * 4), m4 = new THREE.Matrix4(), col = new THREE.Color(); all.forEach(([t, [w, l, a, b], n], i) => { const lo = n ? a : -4; im.setMatrixAt(i, m4.makeScale(w, b - lo, l).setPosition(t.x, t.y + lo, t.z)); im.setColorAt(i, col.set(t.d.c)); tb.set([t.y, t.s, t.d.k, n ? 4 : t.fx + 1 + 3 * (t.fz + 1)], i * 4); }); geo.setAttribute('tb', new THREE.InstancedBufferAttribute(tb, 4)); im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im);
     { const old = list.filter(t => t.d.k === 0), g = new THREE.CylinderGeometry(.72, 1, 1, 4, 1).rotateY(Math.PI / 4).scale(Math.SQRT1_2, 1, Math.SQRT1_2).translate(0, .5, 0).toNonIndexed(); g.computeVertexNormals(); g.deleteAttribute('uv'); const n = g.attributes.position.count; g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); g.setAttribute('ml', new THREE.BufferAttribute(new Float32Array(n).fill(PLASTER), 1)); const r = new THREE.InstancedMesh(g, parts, old.length); old.forEach((t, i) => { r.setMatrixAt(i, m4.makeScale(t.w - .3, 3.6, t.l - .3).setPosition(t.x, t.y + t.d.top, t.z)); r.setColorAt(i, col.set(t.d.slate)); }); r.castShadow = r.receiveShadow = true; r.computeBoundingSphere(); scene.add(r); }
-    const { sign, show } = shopTextures(); this.sign = patch(new THREE.MeshStandardMaterial({ map: sign, roughness: .5, emissive: 0xffffff, emissiveMap: sign, emissiveIntensity: .12 })); this.shop = shopMaterial(show);
+    const { sign, show } = shopTextures(); this.sign = patch(new THREE.MeshStandardMaterial({ map: sign, roughness: .5, emissive: 0xffffff, emissiveMap: sign, emissiveIntensity: .12 })); this.shop = shopMaterial(show); if (STREET) this.street = patch(new THREE.MeshStandardMaterial({ map: STREET.map, roughnessMap: STREET.arm, metalnessMap: STREET.arm, metalness: 1, aoMap: STREET.arm }));
     this.blocks = Object.entries(Object.groupBy(list, t => t.b)).map(([id, ts]) => { const i = id / 10 | 0, j = id % 10; return { id: +id, x: -(CITY.x0 + (i + .5) * CITY.step), z: CITY.n0 + (j + .5) * CITY.step, y: CITY.y, ts }; });
     this.tables = list.flatMap(terraces);
   }
@@ -95,9 +100,9 @@ export class Town {
   }
   // Je Schritt ein Haus, zuletzt das fertige Netz
   step() {
-    let j = this.job; if (!j) { const w = this.want.pop(); if (!w) return false; if (w[1].m) return true; const b = w[1]; j = this.job = { b, n: 0, K: new Kit(b.x, b.y, b.z), g: new Panes(), s: new Panes() }; } const { b, K } = j;
-    if (j.n < b.ts.length) { dress(b.ts[j.n++], K, j.g, j.s); return true; } if (j.n++ === b.ts.length) { furniture(b, K); return true; }
-    b.m = [[K.geo(), this.parts], [j.g.geo('sa', 4), this.shop], [j.s.geo('uv', 2), this.sign]].map(([g, mat], i) => { const m = new THREE.Mesh(g, mat); m.position.set(b.x, b.y, b.z); m.updateMatrix(); m.matrixAutoUpdate = false; m.castShadow = i === 0 && Math.max(Math.abs(b.x - this.pos.x), Math.abs(b.z - this.pos.z)) < CITY.step / 2 + 50; m.receiveShadow = true; this.scene.add(m); return m; }); this.job = null; return true;
+    let j = this.job; if (!j) { const w = this.want.pop(); if (!w) return false; if (w[1].m) return true; const b = w[1]; j = this.job = { b, n: 0, K: new Kit(b.x, b.y, b.z), g: new Panes(), s: new Panes(), f: STREET && new Pile() }; } const { b, K } = j;
+    if (j.n < b.ts.length) { dress(b.ts[j.n++], K, j.g, j.s, j.f); return true; } if (j.n++ === b.ts.length) { furniture(b, K, j.f); return true; }
+    b.m = [[K.geo(), this.parts], [j.g.geo('sa', 4), this.shop], [j.s.geo('uv', 2), this.sign], ...(j.f?.n ? [[j.f.geo(), this.street]] : [])].map(([g, mat], i) => { const m = new THREE.Mesh(g, mat); m.position.set(b.x, b.y, b.z); m.updateMatrix(); m.matrixAutoUpdate = false; m.castShadow = i === 0 && Math.max(Math.abs(b.x - this.pos.x), Math.abs(b.z - this.pos.z)) < CITY.step / 2 + 50; m.receiveShadow = true; this.scene.add(m); return m; }); this.job = null; return true;
   }
 }
 

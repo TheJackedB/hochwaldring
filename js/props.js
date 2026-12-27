@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { rng } from './rand.js';
 import { LAYER } from './pbr.js';
+import { rockModel } from './models.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const CON = LAYER.concrete, MET = LAYER.metal, WOOD = LAYER.wood, PAINT = 20 + MET, PLASTER = 20 + CON, W = 0xffffff;
 const NM = new THREE.Matrix3(), COL = new THREE.Color();
@@ -71,4 +72,4 @@ function hull(r, n, sq) {
   on.forEach((l, i) => { if (l.length < 3) return; const m = P[i][0], c = l.reduce((s, v) => s.add(v), V()).divideScalar(l.length), u = l[0].clone().sub(c).normalize(), w = m.clone().cross(u); l.sort((a, b) => Math.atan2(a.clone().sub(c).dot(w), a.clone().sub(c).dot(u)) - Math.atan2(b.clone().sub(c).dot(w), b.clone().sub(c).dot(u))); for (let k = 1; k < l.length - 1; k++) for (const v of [l[0], l[k], l[k + 1]]) { pos.push(v.x * sq[0], v.y * sq[1], v.z * sq[2]); const q = V(m.x / sq[0], m.y / sq[1], m.z / sq[2]).normalize(); nor.push(q.x, q.y, q.z); } });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return g;
 }
-export function rock(seed) { const r = rng(seed), b = new Batch(); b.add(hull(r, 17, [1, .75, .85]), at(), W, LAYER.rock); for (let k = 0; k < 3; k++) { const a = r() * 6.28, s = .38 + r() * .3; b.add(hull(r, 13, [s, s * .9, s]), at(Math.cos(a) * .7, -.25 + r() * .35, Math.sin(a) * .6, r(), r() * 3, r()), W, LAYER.rock); } return b.geo(); }
+export function rock(seed) { const scan = rockModel(seed); if (scan) return scan; const r = rng(seed), b = new Batch(); b.add(hull(r, 17, [1, .75, .85]), at(), W, LAYER.rock); for (let k = 0; k < 3; k++) { const a = r() * 6.28, s = .38 + r() * .3; b.add(hull(r, 13, [s, s * .9, s]), at(Math.cos(a) * .7, -.25 + r() * .35, Math.sin(a) * .6, r(), r() * 3, r()), W, LAYER.rock); } return b.geo(); }
