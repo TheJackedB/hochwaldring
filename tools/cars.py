@@ -29,6 +29,16 @@ for o in bpy.context.scene.objects:
 P, N, M = np.concatenate(P), np.concatenate(N), np.array(M)
 def game(p): return np.stack([p[..., 0], p[..., 2], -p[..., 1]], -1)     # Blender: vorn ist -y
 P, N = game(P), game(N)
+# Eingeschlagene Räder im Original gerade stellen (GT-R: vorn 30 Grad)
+T = np.array([bool(re.search(C['tyre'], m)) for m in M]); tc = P[T].mean(1); tm = (P[T].reshape(-1, 3).min(0) + P[T].reshape(-1, 3).max(0)) / 2
+for sx in (1, -1):
+    for sz in (1, -1):
+        q = P[T][((tc[:, 0] - tm[0]) * sx > 0) & ((tc[:, 2] - tm[2]) * sz > 0)].reshape(-1, 3)
+        c = q.mean(0); ax = np.linalg.eigh(np.cov((q - c).T))[1][:, 0]; ax *= np.sign(ax[0]); yaw = np.arctan2(ax[2], ax[0])
+        if abs(yaw) < .05: continue
+        co, si = np.cos(yaw), np.sin(yaw); Ry = np.array([[co, 0, si], [0, 1, 0], [-si, 0, co]]); r = np.ptp(q[:, 1]) / 2; half = np.abs((q - c) @ ax).max()
+        Q = (P - c) @ Ry.T; w = (np.hypot(Q[..., 1], Q[..., 2]) < r * 1.015).all(1) & (np.abs(Q[..., 0]) < half * 1.1).all(1)
+        P[w] = Q[w] + c; N[w] = N[w] @ Ry.T; print('gerade', sx, sz, round(float(np.degrees(yaw)), 1), int(w.sum()))
 tyre = P[np.array([bool(re.search(C['tyre'], m)) for m in M])].reshape(-1, 3)
 mid = (tyre.min(0) + tyre.max(0)) / 2
 F, Rr = tyre[(tyre[:, 0] > mid[0]) & (tyre[:, 2] > mid[2])], tyre[(tyre[:, 0] > mid[0]) & (tyre[:, 2] < mid[2])]

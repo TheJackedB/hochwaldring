@@ -17,7 +17,7 @@ export const MODELS = {
 };
 const G = {}, going = {};
 export const modelReady = id => !!G[id];
-export const loadModel = id => going[id] ??= fetch(`./models/${MODELS[id].file}.bin?v=2`).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).then(b => { const g = read(b), out = {}; for (const k in g) { const [part, mat] = k.split('/'); (out[part] ??= {})[mat] = g[k]; } return G[id] = out; }).catch(e => { delete going[id]; throw e; });
+export const loadModel = id => going[id] ??= fetch(`./models/${MODELS[id].file}.bin?v=3`).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).then(b => { const g = read(b), out = {}; for (const k in g) { const [part, mat] = k.split('/'); (out[part] ??= {})[mat] = g[k]; } return G[id] = out; }).catch(e => { delete going[id]; throw e; });
 const PARTS = { MattePaint: 'paint', 'Car Paint': 'paint', MattePlastic: 'plastic', Glass: 'glass', Grill: 'mesh', CarbonFibre: 'carbon', Chrome_Glossy: 'trim', BrushedMetal: 'steel', Trans: 'lens2', Light: 'lamp', 'Neon Light': 'tail', Logo: 'badge', Plate: 'plastic' };
 const group = (id, part, map) => { const l = {}; for (const k in G[id][part]) (l[map[k] ?? k.replace(/\d$/, '')] ??= []).push(G[id][part][k]); return Object.fromEntries(Object.entries(l).map(([k, a]) => [k, joinGeo(a)])); };
 const M = (color, rough, metal, o) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, side: THREE.DoubleSide, ...o });
