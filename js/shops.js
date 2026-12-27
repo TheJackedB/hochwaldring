@@ -1,5 +1,6 @@
 // Racing-Center, Tuner und Lackierwerkstatt der Großstadt: Gebäude, Höfe und Schilder. Lage kommt aus SITES in js/map.js, die Bedienung liegt in js/main.js.
 // Lokale Achsen: z zeigt zur Straße, z = 0 ist die Baulinie, x läuft an der Straße entlang.
+import { MODELS } from './aventador.js';
 import * as THREE from '../vendor/three.module.js';
 import { patch } from './gfx.js';
 import { Batch, at, box, tyres, CON, MET, WOOD, W } from './props.js';
@@ -31,7 +32,7 @@ export function buildShops(scene, M, parts) {
       for (let x = -40; x <= 40; x += 8) { p(box(.3, h, .3), at(x, h / 2, -21.9), 0x1a1d20, PAINT); if (x < 40) p(box(7.8, .12, .16), at(x + 4, 3.2, -21.9), 0x1a1d20, PAINT); } for (const x of [-41, -14, 14, 41]) p(box(.5, h, .5), at(x, h / 2, -18.8), 0xf2f2ee, PAINT);
       for (let x = -36; x < 40; x += 8) for (const z of [-27, -36]) glow(4.5, .35, x, h - .12, z); const glass = new THREE.Mesh(new THREE.PlaneGeometry(80, h), new THREE.MeshStandardMaterial({ color: 0x9fb4be, roughness: .04, metalness: .2, transparent: true, opacity: .16, depthWrite: false })); glass.layers.set(1); put(glass, 0, h / 2, -21.8);
       put(sign(19, 2.3, write('RACING-CENTER', '#b81d18', '#ffffff', '800')), 0, h + 1.35, -18.27); put(sign(6, 1.5, write('START', '#14181c', '#ffd23a')), -30, h + 1.35, -18.27); put(sign(8, 1.5, write('HOCHLAND', '#14181c', '#ffd23a')), 30, h + 1.35, -18.27);
-      CARS.filter(c => !c.secret).forEach((c, i) => { const v = makeCar(['#17508f', '#f3c417', '#2a2d31', '#1f7a4d', '#c9201a'][i], '#f2f2ee', String(i + 1), c.id), x = -30 + i * 15; v.root.position.set(x, .32, -30); v.root.rotation.y = .5; root.add(v.root); views.push(v); p(new THREE.CylinderGeometry(3.4, 3.5, .24, 40), at(x, .2, -30), 0x24282c, PAINT); p(new THREE.CylinderGeometry(3.52, 3.52, .08, 40), at(x, .2, -30), col, PAINT); });
+      CARS.filter(c => !c.secret && !MODELS[c.id]).forEach((c, i) => { const v = makeCar(['#17508f', '#f3c417', '#2a2d31', '#1f7a4d', '#c9201a'][i], '#f2f2ee', String(i + 1), c.id), x = -30 + i * 15; v.root.position.set(x, .32, -30); v.root.rotation.y = .5; root.add(v.root); views.push(v); p(new THREE.CylinderGeometry(3.4, 3.5, .24, 40), at(x, .2, -30), 0x24282c, PAINT); p(new THREE.CylinderGeometry(3.52, 3.52, .08, 40), at(x, .2, -30), col, PAINT); });
       // Startplätze im Hof, Fahnen, Reifenstapel
       for (let i = 0; i < 6; i++) { const x = -20 + i * 8; p(box(2.6, .02, .16), at(x, .115, -9.4), W, PAINT); for (const q of [-1.3, 1.3]) p(box(.16, .02, 1.6), at(x + q, .115, -10.2), W, PAINT); }
       for (let i = 0; i < 8; i++) { const x = -42 + i * 12; p(new THREE.CylinderGeometry(.05, .08, 9, 8), at(x, 4.5, -1), 0xd8dadb, MET); p(box(.05, 3.6, 1.1), at(x, 7, -.4, 0, .5), [0xb81d18, 0xf4f4f0, 0x17508f, 0xf3c417][i % 4], PAINT); }

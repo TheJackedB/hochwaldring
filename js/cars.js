@@ -1,4 +1,4 @@
-// Die Autos: Fahrwerte und gemessene Statistik. Fünf Rennversionen sind über die Rundenzeit aufeinander abgeglichen; der Lamborghini ist das
+// Die Autos: Fahrwerte und gemessene Statistik. Sieben Rennversionen sind über die Rundenzeit aufeinander abgeglichen; der Lamborghini ist das
 // geheime Belohnungsauto (secret) und absichtlich in jedem Wert der beste. lack: Werkslack, der ohne eigenen Lack immer gilt.
 // stats entsteht aus der Fahrphysik: node tools/carstats.mjs schreibt sie, npm test prüft sie.
 import { SPEC } from './physics.js';
@@ -10,6 +10,10 @@ export const CARS = [
     spec: { m: 1375, Iz: 2250, a: 1.44, b: 1.40, h: .45, cda: 1.21, cla: 3.6, torque: peak(1.03, 1) } }),
   car({ id: 'c63', name: 'Mercedes C63 AMG', short: 'C63', plus: 'Gewaltiger Durchzug, Topspeed', minus: 'Schwer, längster Bremsweg', engine: 'V8',
     spec: { m: 1440, Iz: 2300, a: 1.38, b: 1.42, h: .46, mu: 1.6, cda: 1.12, cla: 3.05, redline: 7400, final: 2.95, brake: 9900, torque: peak(1.33, .925) } }),
+  car({ id: 'supra', name: 'Toyota Supra', short: 'Supra', plus: 'Ausgewogen, dreht frei', minus: 'Nirgends der Beste', engine: 'Reihensechszylinder',
+    spec: { m: 1340, Iz: 1980, a: 1.30, b: 1.25, h: .43, mu: 1.63, cda: 1.18, cla: 3.2, torque: peak(1.04, 1) } }),
+  car({ id: 'gtr', name: 'Nissan GT-R', short: 'GT-R', plus: 'Viel Grip und Durchzug', minus: 'Schwer und träge beim Einlenken', engine: 'V6-Biturbo',
+    spec: { m: 1500, Iz: 2450, a: 1.40, b: 1.38, h: .46, mu: 1.645, cda: 1.2, cla: 3.3, redline: 7500, final: 3.2, brake: 10200, torque: peak(1.24, .94) } }),
   car({ id: 'gt3', name: 'Porsche 911 GT3 RS', short: 'GT3 RS', plus: 'Bremsen und Abtrieb', minus: 'Wenig Drehmoment, niedriger Topspeed', engine: 'Sechszylinder-Boxer',
     spec: { m: 1230, Iz: 1720, a: 1.42, b: 1.04, h: .41, mu: 1.63, muRear: 1.2, cda: 1.36, cla: 3.65, aeroFront: .36, redline: 9000, final: 3.82, brake: 10400, bias: .58, torque: peak(.83, 1.125) } }),
   car({ id: 'burger', name: 'Burgermobil', short: 'Burger', plus: 'Leicht, stark im Gras und beim Start', minus: 'Dreht oben raus, langsam auf der Geraden', engine: 'Frittenfett-V8',

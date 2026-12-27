@@ -1,5 +1,6 @@
 // Spielablauf: Eingabe, Rennlogik, Kamera, HUD.
 import * as THREE from '../vendor/three.module.js';
+import { MODELS } from './aventador.js';
 import { Car, applyTrack, collide } from './physics.js';
 import { buildTrack, routeTrack, speedProfile } from './track.js';
 import { WEATHER, cleanWeather, waterLevel } from './weather.js';
@@ -311,7 +312,7 @@ const de = (v, n) => v.toLocaleString('de-DE', { minimumFractionDigits: n, maxim
 const stat = (id, k) => k === 'off' ? carById(id).spec.offroad * 100 : STATS[id][k];
 const tuned = {}, upStats = id => { const u = career.ups[id]; if (!UPS.some(o => u[o.id])) return null; return tuned[id + UPS.map(o => u[o.id]).join('')] ??= measure(tune(carById(id).spec, u)); };
 function showCar(id) {
-  const c = carById(id); $('carname').textContent = c.name; $('carinfo').textContent = `${c.engine}, Rennversion`; $('carcredit').hidden = id !== 'lambo'; $('carplus').textContent = c.plus; $('carminus').textContent = c.minus;
+  const c = carById(id); $('carname').textContent = c.name; $('carinfo').textContent = `${c.engine}, Rennversion`; $('carcredit').hidden = !MODELS[id]; $('carcredit').innerHTML = MODELS[id]?.credit ?? ''; $('carplus').textContent = c.plus; $('carminus').textContent = c.minus;
   $('carstats').innerHTML = statRows(id);
 }
 function statRows(id) {

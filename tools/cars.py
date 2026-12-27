@@ -1,0 +1,96 @@
+# Automodelle aus Sketchfab-GLB (CC BY 4.0) in das eigene Format bringen (wie models/aventador.bin).
+# python cars.py <id> <datei.glb> <models/id.bin>     (braucht das Paket bpy; Quellen: textures/README.md)
+import bpy, bmesh, sys, json, struct, re, numpy as np
+R = .335
+# a: Vorderachse in Metern (wie js/cars.js), wb: Radstand. tyre: Reifenmaterial. slots: Materialname -> Material im Spiel, erster Treffer gilt
+CARS = {
+  'gt3': dict(a=1.42, wb=2.46, tyre=r'Scene_-_Root|tyre|tire', budget=38000, slots=[
+    (r'carPaint', 'paint'), (r'glass', 'glass'), (r'brakelight|led_lights', 'tail'), (r'headlight.*_1$', 'lamp'), (r'headlight', 'lens2'), (r'caliper', 'cal'),
+    (r'carbon', 'carbon'), (r'radiator|engine', 'mesh'), (r'chrome|exhaust', 'trim'), (r'symbols', 'badge'), (r'.', 'plastic')]),
+  'supra': dict(a=1.30, wb=2.55, tyre=r'tire-rubber', budget=38000, slots=[
+    (r'Orange_peel|Paint_Metallic_Black', 'paint'), (r'Glass_Basic|Glass_Solid_White|window', 'glass'), (r'Red_2|Emissive_Warm|A0810', 'tail'), (r'Emissive_White|f_light', 'lamp'),
+    (r'Carbon', 'carbon'), (r'Silver|Steel|mirror|D03', 'steel'), (r'A071|CARMINE', 'cal'), (r'.', 'plastic')]),
+  'gtr': dict(a=1.40, wb=2.78, tyre=r'^tyre', budget=40000, slots=[
+    (r'^02_-_Default|^Merged|SKIN', 'paint'), (r'Red_Glass', 'tail'), (r'glass|Glass', 'glass'), (r'Brake_Caliper', 'cal'), (r'Disc', 'discA'),
+    (r'^EXT_RIM', 'rimA'), (r'carbon|Carbon', 'carbon'), (r'Chrom|chrome|Metal|exhaust', 'trim'), (r'tspec_flat_color_env', 'lens2'), (r'.', 'plastic')]),
+}
+cid, src, dst = sys.argv[-3:]; C = CARS[cid]
+bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=src)
+P, N, M = [], [], []
+for o in bpy.context.scene.objects:
+    if o.type != 'MESH': continue
+    m = o.data; m.calc_loop_triangles(); W = np.array(o.matrix_world)
+    if not m.loop_triangles: continue
+    co = np.empty(len(m.vertices) * 3); m.vertices.foreach_get('co', co); co = co.reshape(-1, 3) @ W[:3, :3].T + W[:3, 3]
+    cn = np.array([c.vector for c in m.corner_normals]) @ np.linalg.inv(W[:3, :3]); cn /= np.maximum(np.linalg.norm(cn, axis=1)[:, None], 1e-9)
+    n = len(m.loop_triangles); tv = np.empty(n * 3, int); tl = np.empty(n * 3, int); m.loop_triangles.foreach_get('vertices', tv); m.loop_triangles.foreach_get('loops', tl)
+    P.append(co[tv].reshape(-1, 3, 3)); N.append(cn[tl].reshape(-1, 3, 3))
+    M += [(m.materials[t.material_index].name if m.materials else '') for t in m.loop_triangles]
+P, N, M = np.concatenate(P), np.concatenate(N), np.array(M)
+def game(p): return np.stack([p[..., 0], p[..., 2], -p[..., 1]], -1)     # Blender: vorn ist -y
+P, N = game(P), game(N)
+tyre = P[np.array([bool(re.search(C['tyre'], m)) for m in M])].reshape(-1, 3)
+mid = (tyre.min(0) + tyre.max(0)) / 2
+F, Rr = tyre[(tyre[:, 0] > mid[0]) & (tyre[:, 2] > mid[2])], tyre[(tyre[:, 0] > mid[0]) & (tyre[:, 2] < mid[2])]
+ctr = lambda q: (q.min(0) + q.max(0)) / 2
+fc, rc = ctr(F), ctr(Rr); S = C['wb'] / (fc[2] - rc[2]); ground = tyre[:, 1].min()
+wheels = [(fc, np.ptp(F[:, 1]) / 2, F[:, 0].min() - mid[0]), (rc, np.ptp(Rr[:, 1]) / 2, Rr[:, 0].min() - mid[0])]
+isw = [(np.hypot(P[..., 1] - c[1], P[..., 2] - c[2]) < r * 1.015).all(1) & (np.abs(P[..., 0] - mid[0]) > xin * .94).all(1) for c, r, xin in wheels]
+slot = np.array([next(s for rx, s in C['slots'] if re.search(rx, m)) for m in M])
+slot[(slot == 'tail') & (P[..., 2].mean(1) > 0)] = 'lamp'      # rote Leuchten vorn sind Scheinwerfer
+isty = np.array([bool(re.search(C['tyre'], m)) for m in M]); slot[isty] = 'rubber'
+def decimate(p, n, target):
+    bm = bmesh.new(); V = p.reshape(-1, 3); u, ix = np.unique(np.round(V, 4), axis=0, return_inverse=True); ix = ix.reshape(-1, 3)
+    vs = [bm.verts.new(v) for v in u]
+    for t in ix:
+        if len(set(t)) == 3:
+            try: bm.faces.new([vs[i] for i in t])
+            except ValueError: pass
+    me = bpy.data.meshes.new('d'); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new('d', me); bpy.context.collection.objects.link(o)
+    if len(me.polygons) > target:
+        md = o.modifiers.new('d', 'DECIMATE'); md.ratio = target / len(me.polygons)
+    e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); m = e.to_mesh(); m.calc_loop_triangles()
+    m.set_sharp_from_angle(angle=.7) if hasattr(m, 'set_sharp_from_angle') else None
+    for f in m.polygons: f.use_smooth = True
+    cn = np.array([c.vector for c in m.corner_normals]); co = np.array([v.co for v in m.vertices])
+    out = co[[v for t in m.loop_triangles for v in t.vertices]], cn[[l for t in m.loop_triangles for l in t.loops]]
+    e.to_mesh_clear(); bpy.data.objects.remove(o); return out
+parts = {}
+def add(name, p, n, share):
+    if len(p): parts[name] = decimate(p, n, max(60, int(share)))
+body = ~(isw[0] | isw[1]) & (slot != 'rubber')
+# Lack und Glas prägen die Form, sie bekommen mehr Dreiecke als Innenraum und Kleinteile
+wgt = {'paint': 3.0, 'glass': 1.5, 'lamp': 1.2, 'tail': 1.2}
+tot = sum((body & (slot == s)).sum() * wgt.get(s, 1) for s in set(slot))
+for s in sorted(set(slot[body])):
+    q = body & (slot == s); add('body/' + ('plastic' if s in ('rimA', 'discA', 'cal', 'rubber') else s), P[q] , N[q], C['budget'] * q.sum() * wgt.get(s, 1) / tot) if s not in ('rimA', 'discA', 'cal') else None
+for s in ('rimA', 'discA', 'cal'):                      # solche Reste außerhalb der Räder
+    q = body & (slot == s)
+    if q.any(): add('body/plastic2', P[q], N[q], 1500)
+for k, ((c, r, xin), w, ax) in enumerate(zip(wheels, isw, ('front', 'rear'))):
+    left = w & (P[..., 0].mean(1) > mid[0]); ws = slot.copy()
+    ws[w & ~np.isin(ws, ['rubber', 'cal', 'discA'])] = 'rimA'
+    n_all = left.sum()
+    for s in sorted(set(ws[left])):
+        q = left & (ws == s); p = P[q].copy(); p[..., 0] = (p[..., 0] - mid[0]) * S - .82; p[..., 1] = (p[..., 1] - c[1]) * R / r; p[..., 2] = (p[..., 2] - c[2]) * R / r
+        add(f'{ax}/{s}', p, N[q], {'rubber': 1600, 'rimA': 3600, 'discA': 500, 'cal': 400}[s])
+oz = C['a'] - fc[2] * S
+for k, (p, n) in parts.items():
+    if k.startswith('body/'): parts[k] = ((p - [mid[0], ground, 0]) * S + [0, 0, oz], n)
+# Maße für js: Länge, Lampen, Rücklichter, Auspuff
+B = np.concatenate([p for k, (p, n) in parts.items() if k.startswith('body/')])
+def spot(k, front):
+    p = parts.get('body/' + k, (np.zeros((0, 3)),))[0]; p = p[(p[:, 0] > .25) & ((p[:, 2] > 1) if front else (p[:, 2] < -1))]
+    return [round(float(v), 2) for v in ((p[:, 0].mean(), p[:, 1].mean(), p[:, 2].max() if front else p[:, 2].min()) if len(p) else (0, 0, 0))]
+print('META', cid, json.dumps(dict(min=B.min(0).round(2).tolist(), max=B.max(0).round(2).tolist(), head=spot('lamp', 1), tail=spot('tail', 0), b=round(float(-(rc[2] * S + oz)), 3))))
+head, blob = [], b''
+for k, (p, n) in parts.items():
+    if not len(p): continue
+    lo, hi = p.min(0), p.max(0); s = np.maximum(hi - lo, 1e-6); q = np.round((p - lo) / s * 65535).astype('<u2'); nn = np.round(np.clip(n, -1, 1) * 127).astype('i1')
+    rec = np.concatenate([q.view('u1').reshape(-1, 6), nn.view('u1')], 1); un, ix = np.unique(rec, axis=0, return_inverse=True); ix = ix.reshape(-1)
+    assert len(un) < 65536, k
+    head.append([k, len(un), len(ix), [round(float(v), 5) for v in lo], [round(float(v), 5) for v in s], [0, 0], [1, 1]])
+    d = un[:, :6].tobytes() + bytes(len(un) * 4) + ix.astype('<u2').tobytes() + un[:, 6:9].tobytes(); d += b'\0' * (-len(d) % 4); blob += d
+    print(k, len(un), len(ix) // 3)
+j = json.dumps(head, separators=(',', ':')).encode(); j += b' ' * (-(len(j) + 4) % 4); open(dst, 'wb').write(struct.pack('<I', len(j)) + j + blob)

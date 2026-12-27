@@ -11,3 +11,9 @@ Alles hier und in `models/` ist CC0 (gemeinfrei, keine Namensnennung nötig), au
 | `models/people.bin`, `person0` bis `person7` | [MakeHuman](http://www.makehumancommunity.org), CC0: Data Collection AB, Joel Palmius, Jonas Hauquier. Kleidung und Haare auch aus den Community-Paketen suits01, dress01, hair01 (CC0) von Margaret Toigo, Elvaerwyn, culturalibre, RehmanPolanski, aethelraed, mindfront, wdg. Daten aus dem npm-Paket `ara3d-data` 1.4.0; die Bewegungsdaten darin werden nicht benutzt | `tools/people.py` |
 
 Schnee, Asphalt und blankes Metall rechnet weiterhin `js/pbr.js`. Fehlt eine Datei, bleibt die gerechnete Fassung stehen.
+
+## Automodelle (models/gt3.bin, supra.bin, gtr.bin)
+Alle CC BY 4.0, von Sketchfab, verkleinert, neu eingefärbt und umgewandelt mit `tools/cars.py`:
+- „Porsche 911 Gt3 Rs“ von musiss: https://sketchfab.com/3d-models/porsche-911-gt3-rs-73a595bff7d5498fa1891c4a78787d26
+- „Toyota Supra“ von Ai 3D Designs: https://sketchfab.com/3d-models/toyota-supra-061b36cc2d8c42d6b8e55c2b4ebf1978
+- „nissan_gt-r35_rocket_bunny“ von Harlan9962: https://sketchfab.com/3d-models/nissan-gt-r35-rocket-bunny-3e27164c455646ec8c2ed8039963661c
