@@ -38,6 +38,7 @@ Test: `node test/online.cjs [ordner] [abbruch|strecke|welt]` (Anleitung im Datei
 | `js/open.js` | Zeichnet die offene Welt stückweise rund ums Auto (`stream`) |
 | `js/shops.js` | Racing-Center, Tuner und Lackierwerkstatt in Neustadt (Orte in `SITES`, `js/map.js`; Menüs in `js/main.js`) |
 | `js/city.js`, `js/facade.js` | Häuser der Stadt und Dörfer: Bauarten, Gesimse, Balkone, Dächer, Straßenmöbel; Fassaden und Schaufenster im Shader |
+| `js/street.js` | Straßenraum der Stadt: Quergefälle, Bordsteine, Gehwegpflaster, Gullis, Schachtdeckel; `deck()` ist die Höhe, auf der Autos und Menschen stehen |
 | `js/signals.js`, `js/people.js` | Ampeln mit Zebrastreifen; Fußgänger und Cafégäste, die bei Grün queren und Autos ausweichen |
 | `js/roam.js`, `js/traffic.js` | Freie Fahrt: Fahren im Gelände, Blitzer, Sprünge, Tafeln, Orte, Rennen, Karte; Verkehr |
 | `js/themes.js` | Gelände und Bauten je Landschaft: Tafelberge, Küste, Stadt bei Nacht |
