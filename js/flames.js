@@ -36,7 +36,7 @@ c+=vec3(.12,.35,1.8)*(1.-smoothstep(0.,.22,k.x))*smoothstep(.1,.5,e)*.5;if(k.z>2
       else if (k.gear < f.gear && k.gear > 0 && k.rpm > 4000 * rl) this.series(f, 2, .5, .9, [.05, .12]);
       if (f.thr > .65 && thr < .25 && k.rpm > 4300 * rl && f.next < 0) { f.next = .7; this.series(f, 4 + Math.random() * 5 | 0, .45, 1.1, [.05, .19]); }
       if (waiting && thr > .6 && f.next < 0) { f.next = rnd(.12, .4); f.q.push([0, rnd(.5, 1)]); }
-      if (c.boost) { f.on = Math.max(f.on, .05); f.size = .95; f.blue = 1; } else if (f.on <= 0) f.blue = 0;
+      if (f.on <= 0) f.blue = 0;
       f.gear = k.gear; f.thr += (thr - f.thr) * Math.min(1, dt * 14);
       for (const e of f.q) if ((e[0] -= dt) <= 0 && !e[2]) { e[2] = 1; f.on = .07 + .11 * e[1]; f.size = e[1]; this.onPop(c, e[1]); } f.q = f.q.filter(e => !e[2]);
       const lit = f.on > 0; if (lit) { f.on -= dt; this.jet(c, f.size, dt); }
