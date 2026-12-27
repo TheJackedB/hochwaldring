@@ -21,6 +21,17 @@ export const CARS = [
   car({ id: 'lambo', secret: true, lack: { c: '#0a0a0b', a: '#d9a21b', f: 2 }, name: 'Lamborghini Aventador', short: 'Lamborghini', plus: 'In allem das beste Auto im Spiel', minus: 'Nur mit Geheimcode', engine: 'V12',
     spec: { m: 1050, Iz: 1420, a: 1.52, b: 1.22, h: .36, mu: 2.7, muRear: 1.2, cda: .34, cla: 6, aeroFront: .42, redline: 8800, gears: [4.4, 3, 2.25, 1.73, 1.34, 1.03], final: 2.152, brake: 19000, bias: .6, offroad: 1.6, torque: peak(2.7, 1.1) } }),
 ];
+// Lackierungen des Aventador, jede fährt anders. Gelb wie das echte Auto, Schwarz ist die bisherige Fassung, Chrom fährt 1000 km/h.
+// steerAy begrenzt beim Chrom den Lenkeinschlag, sonst wäre er bei Höchsttempo unfahrbar.
+const LAMBO = CARS.find(c => c.id === 'lambo'), BLACK = LAMBO.spec;
+export const VARIANTS = {
+  gelb: { name: 'Gelb', text: 'Wie das echte Auto', plus: 'Fährt ungefähr wie das Original', lack: { c: '#f5c400', a: '#141414', f: 1 }, spec: { ...SPEC, id: 'lambo', m: 1575, Iz: 2300, a: 1.52, b: 1.22, h: .4, mu: 1.7, cda: .83, cla: 2.8, redline: BLACK.redline, gears: BLACK.gears, final: 2.82, brake: 11800, torque: peak(1.15, 1.1) } },
+  schwarz: { name: 'Schwarz', text: '500 km/h', lack: LAMBO.lack, spec: BLACK },
+  chrom: { name: 'Chrom', text: '1000 km/h, Monstergrip', lack: { c: '#e4e8ee', a: '#17181b', f: 3 }, spec: { ...BLACK, mu: 4.5, cda: .07, cla: 8, loadSens: .004, final: 1.065, brake: 45000, steerAy: 90, torque: peak(6.5, 1.1) } },
+};
+export const cleanVariant = v => Object.hasOwn(VARIANTS, v) ? v : 'schwarz';
+export function setVariant(v) { v = cleanVariant(v); LAMBO.variant = v; LAMBO.lack = VARIANTS[v].lack; LAMBO.spec = VARIANTS[v].spec; }
+LAMBO.variant = 'schwarz';
 export const carById = id => CARS.find(c => c.id === id) ?? CARS[0];
 // Autos, die Fahrer sehen dürfen: das geheime erst, wenn sie es besitzen
 export const shownCars = has => CARS.filter(c => !c.secret || has(c.id));
