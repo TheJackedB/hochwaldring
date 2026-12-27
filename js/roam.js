@@ -43,7 +43,7 @@ export class Roam {
   hide(b) { b.gone = true; this.boardM.setMatrixAt(b.id, new THREE.Matrix4().makeScale(0, 0, 0)); this.boardM.instanceMatrix.needsUpdate = true; }
   // ---------- Fahrphysik: Boden, Untergrund, Sprung, Hindernisse. T: Rennstrecke oder Navi-Weg, falls vorhanden
   step(car, dt, wx, T, mine) {
-    const { M } = this, k = car, sy = Math.sin(k.yaw), cy = Math.cos(k.yaw), E = 1.3; let h = M.land(k.x, k.z), gx = (M.land(k.x + E, k.z) - M.land(k.x - E, k.z)) / (2 * E), gz = (M.land(k.x, k.z + E) - M.land(k.x, k.z - E)) / (2 * E); const rd = k.rd = M.road(k.x, k.z);
+    const { M } = this, k = car, sy = Math.sin(k.yaw), cy = Math.cos(k.yaw), E = 1.3; let h = M.deck(k.x, k.z), gx = (M.deck(k.x + E, k.z) - M.deck(k.x - E, k.z)) / (2 * E), gz = (M.deck(k.x, k.z + E) - M.deck(k.x, k.z - E)) / (2 * E); const rd = k.rd = M.road(k.x, k.z);
     // Schanze zählt nur, wer unten auffährt
     if (mine) { let on = null; for (const j of this.jumps) { const dx = k.x - j.x, dz = k.z - j.z; if (Math.abs(dx) > 26 || Math.abs(dz) > 26) continue; const a = dx * j.s + dz * j.c, l = dx * j.c - dz * j.s; if (a > 0 && a < RAMP.l && Math.abs(l) < RAMP.w && (k.ramp === j || a < 3)) { on = j; h += a / RAMP.l * RAMP.h; gx += j.s * RAMP.h / RAMP.l; gz += j.c * RAMP.h / RAMP.l; } } k.ramp = on; }
     // Senkrechte Bewegung: fällt der Boden schneller weg als das Auto, hebt es ab

@@ -22,6 +22,7 @@ import { BENCH, runBench, without } from './bench.js';
 import { Net, cleanCode } from './net.js';
 import { TRACKS, TRACK, WORLD, OPEN, NIGHT, cleanTrack, trackById } from './tracks.js';
 import { buildMap } from './map.js';
+import { makeStreet } from './street.js';
 import { buildOpen } from './open.js';
 import { Roam, EVENTS, PLACES, SITES } from './roam.js';
 import { inSite } from './map.js';
@@ -44,7 +45,7 @@ let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' }); }
 catch (e) { $('load').textContent = 'Dein Browser stellt kein WebGL bereit. Bitte Hardwarebeschleunigung aktivieren.'; throw e; }
 renderer.debug.checkShaderErrors = !!window.__test; /* Fehlerprotokolle abzufragen hält das Laden an */ renderer.toneMapping = THREE.ACESFilmicToneMapping; /* Belichtung setzt js/light.js */ renderer.shadowMap.enabled = true;
-const M = OPEN ? buildMap() : null; let T = OPEN ? routeTrack(M.loop(['c04', 'c44', 'c45', 'c05', 'c04']), true, false) : buildTrack();
+const M = OPEN ? buildMap(makeStreet) : null; let T = OPEN ? routeTrack(M.loop(['c04', 'c44', 'c45', 'c05', 'c04']), true, false) : buildTrack();
 const scene = new THREE.Scene(), world = (OPEN ? buildOpen : buildWorld)(scene, renderer, M ?? T, !(store.get('set', {}).gfxV && +store.get('set', {}).gfx < 2) /* Niedrig und Mittel laden kleinere Oberflächen */), fx = new Effects(scene), mirror = new Mirror(), cube = new CarCube(), precip = new Precip(scene), blur = new SpeedBlur(renderer, world.light.air), rear = new RearView(renderer), cam = new THREE.PerspectiveCamera(60, 1, .15, 9000), snd = new Sound(5);
 cam.layers.enable(1); cam.layers.enable(3); cam.layers.enable(4); renderer.shadowMap.autoUpdate = false; const wx = { type: 'dry', level: 0 };
 // Bildfläche höchstens 5 Mio. Bildpunkte. Wie fein die Szene darin gerechnet wird, regelt pace() nach der Bildrate
@@ -161,7 +162,7 @@ function remoteTick(c) {
 }
 // In der offenen Welt: Boden unter dem fremden Auto; die gesendete Höhe zählt auf Schanzen und im Sprung
 function ground(c, a, far) {
-  const k = c.car, E = 1.3, h = M.land(k.x, k.z), gx = (M.land(k.x + E, k.z) - M.land(k.x - E, k.z)) / (2 * E), gz = (M.land(k.x, k.z + E) - M.land(k.x, k.z - E)) / (2 * E), sy = Math.sin(k.yaw), cy = Math.cos(k.yaw), up = Math.abs(a[21] - h) > .5, y = up ? far || !k.q ? a[21] : k.q.y + (a[21] - k.q.y) * .12 : h, rd = M.road(k.x, k.z);
+  const k = c.car, E = 1.3, h = M.deck(k.x, k.z), gx = (M.deck(k.x + E, k.z) - M.deck(k.x - E, k.z)) / (2 * E), gz = (M.deck(k.x, k.z + E) - M.deck(k.x, k.z - E)) / (2 * E), sy = Math.sin(k.yaw), cy = Math.cos(k.yaw), up = Math.abs(a[21] - h) > .5, y = up ? far || !k.q ? a[21] : k.q.y + (a[21] - k.q.y) * .12 : h, rd = M.road(k.x, k.z);
   k.gradF = up ? 0 : sy * gx + cy * gz; k.gradL = up ? 0 : cy * gx - sy * gz; k.hit *= .9; k.air = up; const old = k.q?.T === T && !far ? k.q : null, q = race ? T.query(k.x, k.z, old) : { s: rd?.s ?? 0, lat: rd?.lat ?? 0, i: 0, tx: sy, tz: cy }; k.q = { ...q, T, y, grade: 0 };
   for (const w of k.w) { w.rot += k.u / k.spec.R * DT; w.surf = !rd || rd.d > 1 ? M.town(k.x, k.z) > .5 ? 1 : 2 : 0; }
 }
@@ -447,7 +448,7 @@ function reflections() {
   const q = me.car.q, [x, y, z] = me.pos, own = me.view.root.visible; world.light.haze(true); lod(null); world.plants(cam.position, q.s, quality, plantAll); plantAll = false; world.nearTrees(false); U.uCubeOn.value = quality > 1 ? 1 : 0; U.uMirOn.value = wx.type === 'rain' && quality > 0 ? 1 : 0;
   if (quality > 1) { me.view.root.visible = false; world.nearTrees(false); if (cubeAll || turn % 2 === 0) cube.step(renderer, scene, x, y, z, cubeAll ? 6 : 1); cubeAll = false; me.view.root.visible = own; }
   world.light.shadows(me.view.root, me.pos[3], hideCars);
-  if (U.uMirOn.value) { const a = OPEN ? { x: x + Math.sin(me.pos[3]) * 9, z: z + Math.cos(me.pos[3]) * 9 } : T.at(q.s + (state === 'menu' ? 0 : 9)), q_ = me.car.g ?? q; if (OPEN) a.y = M.land(a.x, a.z); gP.set(a.x, a.y + .01, a.z); gN.set(-q_.grade * q_.tx, 1, -q_.grade * q_.tz).normalize(); renderer.getDrawingBufferSize(dbs).multiplyScalar([0, .35, .5, .7][quality] * LEVELS[lv]).floor(); mirror.render(renderer, scene, cam, gP, gN, dbs.x, dbs.y); }
+  if (U.uMirOn.value) { const a = OPEN ? { x: x + Math.sin(me.pos[3]) * 9, z: z + Math.cos(me.pos[3]) * 9 } : T.at(q.s + (state === 'menu' ? 0 : 9)), q_ = me.car.g ?? q; if (OPEN) a.y = M.deck(a.x, a.z); gP.set(a.x, a.y + .01, a.z); gN.set(-q_.grade * q_.tx, 1, -q_.grade * q_.tz).normalize(); renderer.getDrawingBufferSize(dbs).multiplyScalar([0, .35, .5, .7][quality] * LEVELS[lv]).floor(); mirror.render(renderer, scene, cam, gP, gN, dbs.x, dbs.y); }
 }
 let last = performance.now(), acc = 0;
 // Hält 60 Bilder je Sekunde: erst die innere Auflösung senken, reicht das nicht, die Grafikstufe. Bei Luft nach oben geht es wieder hoch.

@@ -38,6 +38,7 @@ Test: `node test/online.cjs [ordner] [abbruch|strecke|welt]` (Anleitung im Datei
 | `js/open.js` | Zeichnet die offene Welt stückweise rund ums Auto (`stream`) |
 | `js/shops.js` | Racing-Center, Tuner und Lackierwerkstatt in Neustadt (Orte in `SITES`, `js/map.js`; Menüs in `js/main.js`) |
 | `js/city.js`, `js/facade.js` | Häuser der Stadt und Dörfer: Bauarten, Gesimse, Balkone, Dächer, Straßenmöbel; Fassaden und Schaufenster im Shader |
+| `js/street.js` | Straßenraum der Stadt: Quergefälle, Bordsteine, Gehwegpflaster, Gullis, Schachtdeckel; `deck()` ist die Höhe, auf der Autos und Menschen stehen |
 | `js/signals.js`, `js/people.js` | Ampeln mit Zebrastreifen; Fußgänger und Cafégäste, die bei Grün queren und Autos ausweichen |
 | `js/roam.js`, `js/traffic.js` | Freie Fahrt: Fahren im Gelände, Blitzer, Sprünge, Tafeln, Orte, Rennen, Karte; Verkehr |
 | `js/themes.js` | Gelände und Bauten je Landschaft: Tafelberge, Küste, Stadt bei Nacht |
@@ -47,7 +48,8 @@ Test: `node test/online.cjs [ordner] [abbruch|strecke|welt]` (Anleitung im Datei
 | `js/ai.js` | Gegner |
 | `js/net.js` | Online-Verbindung, Lobby, Weiterleitung |
 | `js/world.js` | Gelände, Berge, See, Strecke, Aufstellung der Bauten |
-| `js/ultra.js` | Nachbearbeitung der Stufe „Ultra“ (Umgebungsverdeckung, Leuchten, Sonnenstrahlen, Farben) |
+| `js/ultra.js` | Nachbearbeitung der Stufe „Ultra“ (Umgebungsverdeckung, Leuchten, Sonnenstrahlen, Farben, Kamera-Bewegungsunschärfe, Hitzeflimmern) |
+| `js/smoke.js`, `js/waves.js` | Nur „Ultra“: weicher Reifenrauch in halber Auflösung; Wellen der Reifen in Pfützen |
 | `js/ultrafx.js` | Lichter, Funken, Fehlzündungen, glühende Bremsen, Laub |
 | `js/pbr.js` | Zehn Oberflächen aus je einer Höhenkarte: Farbe, Relief, Rauheit, Verdeckung; Helligkeiten in `ALBEDO` |
 | `js/air.js` | Himmel und Dunst nach Rayleigh, Mie und Ozon (`HAZE` = Dunstdichte) |
