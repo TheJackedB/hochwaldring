@@ -7,6 +7,7 @@ export const ENGINES = {
   m4: { bank: SIX, side: [1, .7], lag: .0011, ring: [[84, 13, 1], [178, 8, .85], [390, 4.5, .5], [860, 2.2, .3], [2000, .9, .16]], rough: .13, noise: .45, drive: 2.9, sub: .65, turbo: .45 },
   c63: { bank: CROSS, side: [1, .62], lag: .0024, ring: [[62, 18, 1.2], [128, 11, 1], [260, 6, .6], [610, 3, .34], [1500, 1.2, .16]], rough: .16, noise: .42, drive: 3.4, sub: 1, turbo: .28 },
   gt3: { bank: SIX, side: [1, .6], lag: .0004, ring: [[128, 8, .9], [310, 5, .85], [720, 3, .7], [1550, 1.6, .5], [3300, .7, .3]], rough: .07, noise: .55, drive: 2.4, sub: .35, turbo: 0 },
+  lambo: { bank: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], side: [1, .74], lag: .0005, ring: [[104, 10, 1.1], [232, 7, 1], [520, 4, .8], [1180, 2.2, .55], [2600, .9, .3]], rough: .09, noise: .5, drive: 3.2, sub: .75, turbo: 0 },
   burger: { bank: CROSS, side: [1, .8], lag: .0017, ring: [[74, 15, 1.1], [165, 9, 1], [350, 5, .6], [1150, 2.4, .42], [2700, 1, .22]], rough: .24, noise: .7, drive: 3, sub: .8, turbo: 0, sizzle: 1 },
 };
 // Zwei Drehzahllagen, damit die Eigentöne beim schnelleren Abspielen nicht zu weit wandern

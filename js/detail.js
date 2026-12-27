@@ -167,10 +167,10 @@ export function livery(view) {
   return { paint2: skin(glossy(view.paint.color), 'paint2', { base: '.05', strength: '.9' }), acc: view.acc, cal: view.acc, tailE, helmet };
 }
 // Netze ans Auto hängen: Karosserie an die Hülle, Räder an die Drehachsen
-export function mount(view, geo, wheel, cal, M) {
+export function mount(view, geo, wheel, cal, M, back = null) {
   const list = [], glassy = { glass: 3, lens: 2, tailLens: 2, lens2: 2 }, mesh = (g, m, k) => { const o = new THREE.Mesh(g, m); o.receiveShadow = true; if (glassy[k]) o.renderOrder = glassy[k]; return o; };
   for (const k in geo) { const o = mesh(geo[k], M[k], k); view.shell.add(o); list.push(o); }
-  view.wheels.forEach((w, i) => { const m = i % 2 ? -1 : 1, g = new THREE.Group(), c = new THREE.Group(); g.scale.x = c.scale.x = m; for (const k in wheel) g.add(mesh(wheel[k], M[k])); for (const k in cal) c.add(mesh(cal[k], M[k])); if (i < 2) c.rotation.x = Math.PI; w.sp.add(g); w.st.add(c); list.push(g, c); });
+  view.wheels.forEach((w, i) => { const m = i % 2 ? -1 : 1, g = new THREE.Group(), c = new THREE.Group(); g.scale.x = c.scale.x = m; const W = i > 1 && back ? back.wheel : wheel, C = i > 1 && back ? back.cal : cal; for (const k in W) g.add(mesh(W[k], M[k])); for (const k in C) c.add(mesh(C[k], M[k])); if (i < 2 && !back) c.rotation.x = Math.PI; w.sp.add(g); w.st.add(c); list.push(g, c); });
   return list;
 }
 // Detailmodell für ein Auto aufbauen

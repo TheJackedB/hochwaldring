@@ -56,6 +56,7 @@ Test: `node test/online.cjs [ordner] [abbruch|strecke|welt]` (Anleitung im Datei
 | `js/plants.js` | Bäume und Gras, nah als Modell, fern als Bild |
 | `js/cars.js`, `js/carstats.js` | Fahrwerte der fünf Autos, gemessene Statistik (nach Änderungen `node tools/carstats.mjs`) |
 | `js/bodies.js`, `js/carshape.js` | Maße der Straßenautos und die Rechenregel, die daraus Flächen macht |
+| `js/aventador.js`, `models/aventador.bin` | Geheimes Auto, lädt nur bei Bedarf. Modell „Lamborghini Aventador (For games)“ von shadewar (Shadman Tajwar), [blendswap.com/blend/16710](https://blendswap.com/blend/16710), [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/), umgewandelt und mit eigenen Materialien versehen |
 | `js/detail.js`, `js/parts.js`, `js/burger.js`, `js/carmodel.js` | Detailmodelle für nahe Autos, gemeinsame Bauteile, Burgermobil, einfaches Modell für ferne Autos und Spiegelungen |
 | `js/weather.js` | Wetter, Grip (`WEATHER`), Pfützenkarte |
 | `js/gfx.js` | Boden- und Bauteilshader, Nässe- und Schnee-Shader, Spiegelungen, Niederschlag |
