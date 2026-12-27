@@ -3,8 +3,8 @@
 // Achsen: vorwärts = (sin yaw, cos yaw), links = (cos yaw, -sin yaw) in der (x,z)-Ebene.
 // Gier- und Lenkwinkel sind positiv nach links. Einheiten: SI.
 export const G = 9.81, RHO = 1.2;
-// Neben der Strecke zählt der Untergrund, nicht der Reifen: Gras hält bei jedem Auto rund 0,6, Schnee 0,45 (offroad hebt das leicht an)
-export const offMu = (S, snow) => (snow ? .45 : .6) * Math.sqrt(S.offroad) / S.mu;
+// Neben der Strecke zählt der Untergrund, nicht der Reifen: Gras hält bei jedem Auto rund 0,8, Schnee 0,65 (offroad hebt das leicht an)
+export const offMu = (S, snow) => (snow ? .65 : .8) * Math.sqrt(S.offroad) / S.mu;
 export const SPEC = {
   m: 1300, Iz: 1950, a: 1.40, b: 1.30, h: 0.44, half: 0.83, R: 0.33, Iw: 1.6, Ie: 0.12,
   mu: 1.62, muRear: 1.12, loadSens: 0.055, kp: 0.095, apF: 0.125, apR: 0.108, C: 1.34,

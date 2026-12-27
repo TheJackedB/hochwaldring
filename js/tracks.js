@@ -4,7 +4,7 @@ const S = Math.sin, C = Math.cos;
 import { BENCH } from './bench.js';
 // Oval: zwei Geraden (1100 m) und zwei Halbkreise (Radius 300 m), Punkte etwa alle 100 m, Start auf der unteren Geraden
 const oval = () => { const p = [], arc = (cx, a0) => { for (let i = 1; i < 10; i++) { const a = a0 + i * Math.PI / 10; p.push([cx + 300 * C(a), 300 + 300 * S(a)]); } }, run = (x0, x1, z) => { const n = Math.ceil(Math.abs(x1 - x0) / 100); for (let i = 0; i <= n; i++) p.push([x0 + (x1 - x0) * i / n, z]); };
-  run(150, 550, 0); arc(550, -Math.PI / 2); run(550, -550, 600); arc(-550, Math.PI / 2); run(-550, 50, 0); return p; };
+  run(150, 1100, 0); arc(1100, -Math.PI / 2); run(1100, -1100, 600); arc(-1100, Math.PI / 2); run(-1100, 50, 0); return p; };
 export const TRACKS = [
   { id: 'hochwald', km: 7.7, name: 'Hochwaldring', text: 'Waldkurs in den Bergen, Abendsonne', theme: 'wald', smooth: 90, sun: [225, 14], env: .8395, weather: ['dry', 'rain', 'snow'],
     y: p => 30 + 15 * S(p - 0.5) + 9 * S(2 * p + 1.1) + 4.5 * S(5 * p + 0.4),
@@ -20,7 +20,7 @@ export const TRACKS = [
     y: p => 20 + 4 * S(p) + 2 * S(3 * p + 1),
     pts: [[150, 0], [350, 0], [520, 0], [600, 10], [630, 60], [630, 200], [640, 260], [700, 290], [830, 290], [890, 320], [900, 380], [900, 520], [880, 580], [820, 600], [600, 600], [540, 580], [520, 520], [510, 420], [460, 380], [380, 380], [320, 410], [300, 480], [300, 640], [270, 700], [200, 720], [0, 720], [-60, 700], [-80, 640], [-80, 520], [-110, 460], [-180, 440], [-300, 440], [-360, 410], [-380, 350], [-380, 240], [-410, 180], [-480, 160], [-560, 150], [-600, 100], [-580, 30], [-500, 0], [-300, 0], [-100, 0]] },
   // bank: Neigung der Kurven in Grad, die Außenseite liegt höher. half: halbe Fahrbahnbreite
-  { id: 'speedway', km: 4.1, name: 'Speedway', text: 'Oval mit zwei langen Geraden und zwei Steilkurven', theme: 'wald', smooth: 30, bank: 22, half: 8, sun: [225, 14], env: .8395, weather: ['dry', 'rain'],
+  { id: 'speedway', km: 6.3, name: 'Speedway', text: 'Oval mit zwei langen Geraden und zwei Steilkurven', theme: 'wald', smooth: 30, bank: 22, half: 8, sun: [225, 14], env: .8395, weather: ['dry', 'rain'],
     y: () => 30, pts: oval() },
 ];
 // Offene Welt: eigener Modus neben den Rundkursen, Aufbau in js/map.js und js/open.js
