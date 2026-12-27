@@ -1,10 +1,11 @@
 // Menschen in der Großstadt: gehen auf den Gehwegen, warten an Ampeln, bleiben an Schaufenstern stehen und springen vor Autos zur Seite.
-// Gang, Sitzen und Winken rechnet der Vertexshader; ein Netz je Figurentyp.
+// Gang, Sitzen und Winken rechnet der Vertexshader; ein Netz je Figurentyp. Fehlen die fertigen Figuren aus js/models.js, gehen die gebauten.
 import * as THREE from '../vendor/three.module.js';
 import { at } from './props.js';
 import { patch } from './gfx.js';
 import { CITY } from './map.js';
 import { rng } from './rand.js';
+import { FIGURES } from './models.js';
 const COUNT = 120, SIT = 30, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 // ---------- Figuren. Teil: 0 Haut, 1 Oberteil, 2 Hose, 3 Haar, 4 Schuhe, 5 Tasche. Glied: 0 Rumpf, 1/2 Oberschenkel, 3/4 Unterschenkel, 5/6 Oberarm, 7/8 Unterarm (links, rechts)
 function figure(kind, lo) {
@@ -29,14 +30,31 @@ function bodies(geo, n) {
   mat.onBeforeCompile = s => { base(s); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${HEAD}varying vec3 vPc;`).replace('#include <beginnormal_vertex>', `vec3 P=position,N=normal;${MOVE}vec3 objectNormal=N;float pk=pt.x;vPc=pk<.5?c3:pk<1.5?c1:pk<2.5?c2:pk<3.5?mix(vec3(.022,.014,.008),vec3(.3,.17,.06),fract(c1.x*37.)*fract(c1.x*37.)):pk<4.5?vec3(.025):c2.bgr*.6+.02;`).replace('#include <begin_vertex>', 'vec3 transformed=P;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPc;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=vPc;'); };
   const im = new THREE.InstancedMesh(g, mat, n), dm = new THREE.MeshDepthMaterial(); dm.customProgramCacheKey = () => 'people-depth'; dm.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${HEAD}`).replace('#include <begin_vertex>', `vec3 P=position,N=vec3(0.,1.,0.);${MOVE}vec3 transformed=P;`); }; im.customDepthMaterial = dm; im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.count = 0; return im;
 }
+// Fertige Figuren. jw: Glied und Seite (Bein ±.5, Arm ±1, + ist links), Unterschied links/rechts, Knie oder Ellbogen, Summe
+const JOINT = `attribute vec4 jw;attribute vec4 pa;uniform vec4 uLeg,uArm;
+void walk(inout vec3 P,inout vec3 N){float arm=step(.75,abs(jw.x)),am=pa.y,sit=step(.5,pa.z)*step(pa.z,1.5),talk=step(1.5,pa.z);
+#define TURN(Y,Z,A) {float an=A,ca=cos(an),sa=sin(an),y=P.y-(Y),z=P.z-(Z);P.yz=vec2(y*ca-z*sa+(Y),y*sa+z*ca+(Z));N.yz=vec2(N.y*ca-N.z*sa,N.y*sa+N.z*ca);}
+vec2 ph=pa.x+vec2(0.,3.14159),w=.5*vec2(jw.w+jw.y,jw.w-jw.y);if(jw.x<0.)w=w.yx;float one=jw.x>0.?ph.x:ph.y;
+if(arm<.5){TURN(uLeg.z,uLeg.w,jw.z*((.12+.95*max(0.,cos(one)))*am+sit*1.5))TURN(uLeg.x,uLeg.y,dot(w,-sin(ph)*.43*am-sit*1.5))}
+else{float up=talk*(jw.x>0.?.5+.35*sin(pa.x*1.7):.15);TURN(uArm.z,uArm.w,-jw.z*(.14+.2*am+up*1.9+sit*1.05+pa.w*1.2))TURN(uArm.x,uArm.y,dot(w,sin(ph)*.36*am-up*.5-sit*.3-pa.w*1.4))}
+P.y+=abs(cos(pa.x))*.03*am-sit*(uLeg.x-.54);}`;
+function crowd({ near, far, map }, n) {
+  const [a, b, c, d, e, f, g, h] = near.userData.joints, U = { uLeg: { value: new THREE.Vector4(a, b, c, d) }, uArm: { value: new THREE.Vector4(e, f, g, h) } };
+  const mat = patch(new THREE.MeshStandardMaterial({ map, roughness: .78, alphaTest: .45, side: THREE.DoubleSide })), base = mat.onBeforeCompile; mat.customProgramCacheKey = () => 'crowd';
+  mat.onBeforeCompile = s => { base(s); Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${JOINT}attribute vec3 c1;varying vec3 vPc;`).replace('#include <beginnormal_vertex>', 'vec3 P=position,N=normal;walk(P,N);vec3 objectNormal=N;vPc=c1;').replace('#include <begin_vertex>', 'vec3 transformed=P;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPc;').replace('#include <map_fragment>', `#include <map_fragment>\nif(vMapUv.x<CLOTH.x&&vMapUv.y>CLOTH.y)diffuseColor.rgb*=vPc;`.replaceAll('CLOTH', 'vec2(.5,.5)')); };
+  const dm = new THREE.MeshDepthMaterial({ map, alphaTest: .45, side: THREE.DoubleSide }); dm.customProgramCacheKey = () => 'crowd-depth'; dm.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${JOINT}`).replace('#include <begin_vertex>', 'vec3 P=position,N=vec3(0.,1.,0.);walk(P,N);vec3 transformed=P;'); };
+  return [near, far].map(geo => { const q = geo.clone(); for (const [k, l] of [['pa', 4], ['c1', 3]]) q.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(n * l), l)); const im = new THREE.InstancedMesh(q, mat, n); im.customDepthMaterial = dm; im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.count = 0; return im; });
+}
 const TOPS = [0x7a1f24, 0x23364f, 0x3d4a3a, 0x8c8a84, 0x1d1f22, 0xb08a3c, 0x5a3a52, 0xc9c4b8, 0x2f5d62, 0xa84a2a, 0x44506a, 0xd8d4cc], LEGS = [0x1c2436, 0x20222a, 0x5a4a38, 0x6a6a68, 0x2f3b52, 0x14161a], SKIN = [0xd9a880, 0xc08a62, 0x8a5a3a, 0x5a3824, 0xe6bc98];
 const G = 9.5; // Abstand der Gehwegecke von der Kreuzungsmitte
 export class People {
   constructor(scene, M, signals, tables) {
     // Cafétische sind fest, damit niemand durch sitzende Gäste fährt
     for (const t of tables) M.block({ x: t.seats.reduce((q, s) => q + s.x, 0) / t.seats.length, z: t.seats.reduce((q, s) => q + s.z, 0) / t.seats.length, r: 1 }, 5);
-    this.M = M; this.signals = signals; const r = this.r = rng(Date.now() & 65535), col = a => new THREE.Color(a[r() * a.length | 0]).multiplyScalar(.75 + r() * .45); this.seats = tables.flatMap(t => t.seats.map(s => ({ ...s, y: t.y }))); this.nets = [0, 1, 2, 3, 4, 5].map(k => { const m = bodies(figure(k % 3, k > 2), COUNT + SIT); m.castShadow = k < 3; scene.add(m); return m; }); // 3 bis 5: einfache Figuren ab 38 m, ohne Schatten
-    this.items = Array.from({ length: COUNT + SIT }, (_, i) => ({ k: i % 5 < 2 ? 0 : i % 5 < 4 ? 1 : 2, c1: col(TOPS), c2: col(LEGS), c3: col(SKIN), h: .93 + r() * .14, v: 1.15 + r() * .55, x: 0, z: 0, y: 0, vx: 0, vz: 0, yaw: 0, ph: r() * 6, am: 0, on: false, pose: 0, scare: 0, chair: i >= COUNT })); for (const o of this.items) if (o.k === 1) o.h *= .95;
+    this.M = M; this.signals = signals; const r = this.r = rng(Date.now() & 65535), col = a => new THREE.Color(a[r() * a.length | 0]).multiplyScalar(.75 + r() * .45); this.seats = tables.flatMap(t => t.seats.map(s => ({ ...s, y: t.y }))); 
+    // nets: erst alle feinen, dann alle einfachen Figuren für die Ferne
+    if (FIGURES) { const l = FIGURES.map(f => crowd(f, COUNT + SIT)); this.nets = [...l.map(m => m[0]), ...l.map(m => m[1])]; this.far = 24; } else { this.nets = [0, 1, 2, 3, 4, 5].map(k => { const m = bodies(figure(k % 3, k > 2), COUNT + SIT); m.castShadow = k < 3; return m; }); this.far = 45; } scene.add(...this.nets); const K = this.kinds = this.nets.length / 2, tint = () => new THREE.Color().setHSL(r(), .22, .5).multiplyScalar(1.1 + r() * .9);
+    this.items = Array.from({ length: COUNT + SIT }, (_, i) => ({ k: FIGURES ? i * 3 % K : i % 5 < 2 ? 0 : i % 5 < 4 ? 1 : 2, c1: FIGURES ? tint() : col(TOPS), c2: col(LEGS), c3: col(SKIN), h: FIGURES ? .96 + r() * .08 : .93 + r() * .14, v: 1.15 + r() * .55, x: 0, z: 0, y: 0, vx: 0, vz: 0, yaw: 0, ph: r() * 6, am: 0, on: false, pose: 0, scare: 0, chair: i >= COUNT })); for (const o of this.items) if (!FIGURES && o.k === 1) o.h *= .95;
     this.m4 = new THREE.Matrix4(); this.p = new THREE.Vector3(); this.q = new THREE.Quaternion(); this.s = new THREE.Vector3(); this.up = new THREE.Vector3(0, 1, 0); this.tick = 0; this.edges = new Set(M.edges.filter(e => e.kind === 'city').flatMap(e => [e.a.id + e.b.id, e.b.id + e.a.id]));
   }
   corner(i, j, a, b) { return [-(CITY.x0 + i * CITY.step) + a * G, CITY.n0 + j * CITY.step + b * G]; } // a, b: Seite in x und z
@@ -85,7 +103,7 @@ export class People {
   reset() { for (const o of this.items) o.on = false; this.first = true; this.tick = 0; }
   // lag: Sekunden seit dem letzten Rechenschritt
   draw(lag, eye) {
-    const n = [0, 0, 0, 0, 0, 0]; if (this.near) for (const o of this.items) { if (!o.on) continue; const K = o.k + (Math.abs(o.x - eye.x) + Math.abs(o.z - eye.z) > 45 ? 3 : 0), m = this.nets[K], i = n[K]++, g = m.geometry.attributes; this.m4.compose(this.p.set(o.x + o.vx * lag, o.y + (o.scare > .6 ? .12 : 0), o.z + o.vz * lag), this.q.setFromAxisAngle(this.up, o.yaw), this.s.set(o.h, o.h, o.h)); m.setMatrixAt(i, this.m4); g.pa.setXYZW(i, o.ph, o.am, o.pose, Math.min(1, o.scare)); if (m.who?.[i] !== o) { (m.who ??= [])[i] = o; g.c1.setXYZ(i, o.c1.r, o.c1.g, o.c1.b); g.c2.setXYZ(i, o.c2.r, o.c2.g, o.c2.b); g.c3.setXYZ(i, o.c3.r, o.c3.g, o.c3.b); g.c1.needsUpdate = g.c2.needsUpdate = g.c3.needsUpdate = true; } }
+    const n = this.nets.map(() => 0); if (this.near) for (const o of this.items) { if (!o.on) continue; const K = o.k + (Math.abs(o.x - eye.x) + Math.abs(o.z - eye.z) > this.far ? this.kinds : 0), m = this.nets[K], i = n[K]++, g = m.geometry.attributes; this.m4.compose(this.p.set(o.x + o.vx * lag, o.y + (o.scare > .6 ? .12 : 0), o.z + o.vz * lag), this.q.setFromAxisAngle(this.up, o.yaw), this.s.set(o.h, o.h, o.h)); m.setMatrixAt(i, this.m4); g.pa.setXYZW(i, o.ph, o.am, o.pose, Math.min(1, o.scare)); if (m.who?.[i] !== o) { (m.who ??= [])[i] = o; g.c1.setXYZ(i, o.c1.r, o.c1.g, o.c1.b); g.c1.needsUpdate = true; if (g.c2) { g.c2.setXYZ(i, o.c2.r, o.c2.g, o.c2.b); g.c3.setXYZ(i, o.c3.r, o.c3.g, o.c3.b); g.c2.needsUpdate = g.c3.needsUpdate = true; } } }
     this.nets.forEach((m, k) => { m.count = n[k]; m.visible = n[k] > 0; m.instanceMatrix.needsUpdate = m.geometry.attributes.pa.needsUpdate = true; });
   }
 }

@@ -2,24 +2,28 @@
 import * as THREE from '../vendor/three.module.js';
 import { OPEN } from './tracks.js';
 import { LAYER } from './pbr.js';
-// Aufbau: Länge und JSON-Verzeichnis, dann je Teil Orte (uint16), UV (uint16), Dreiecke (uint16), Normalen (int8)
+// Aufbau: Länge und JSON-Verzeichnis, dann je Teil Orte (uint16), UV (uint16), Dreiecke (uint16), Normalen (int8), bei Menschen dazu Gelenkgewichte (4 × int8)
 export function read(b) {
   const n = new DataView(b).getUint32(0, true), dir = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), out = {}; let o = 4 + n;
-  for (const [name, nv, ni, lo, s, u0, us] of dir) {
-    const p = new Uint16Array(b, o, nv * 3), t = new Uint16Array(b, o + nv * 6, nv * 2), ix = new Uint16Array(b, o + nv * 10, ni), m = new Int8Array(b, o + nv * 10 + ni * 2, nv * 3), g = new THREE.BufferGeometry(); o += nv * 13 + ni * 2; o += -(o - 4 - n) & 3;
+  for (const [name, nv, ni, lo, s, u0, us, joints] of dir) {
+    const p = new Uint16Array(b, o, nv * 3), t = new Uint16Array(b, o + nv * 6, nv * 2), ix = new Uint16Array(b, o + nv * 10, ni), m = new Int8Array(b, o + nv * 10 + ni * 2, nv * 3), g = new THREE.BufferGeometry(); o += nv * 13 + ni * 2;
     g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(p, (v, i) => lo[i % 3] + v / 65535 * s[i % 3]), 3)); g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(t, (v, i) => u0[i % 2] + v / 65535 * us[i % 2]), 2)); g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(m, v => v / 127), 3)); g.setIndex(new THREE.BufferAttribute(ix, 1));
+    if (joints) { const w = new Int8Array(b, o, nv * 4); g.setAttribute('jw', new THREE.BufferAttribute(new Int8Array(w), 4, true)); g.userData.joints = joints; o += nv * 4; } o += -(o - 4 - n) & 3;
     out[name] = g;
   }
   return out;
 }
+const FOLK = 8;
 const late = (p, ms = 6000) => Promise.race([p, new Promise(ok => setTimeout(ok, ms))]).catch(() => null); // fehlt eine Datei, bleiben die gebauten Formen
 const load = f => late(fetch(`./models/${f}.bin?v=1`).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).then(read));
 const pic = (f, srgb) => late(new THREE.TextureLoader().loadAsync(`./textures/${f}.webp?v=1`).then(t => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }));
-const [rocks, street, sc, sm] = await Promise.all([load('rocks'), ...(OPEN ? [load('street'), pic('street_c', true), pic('street_m')] : [])]);
+const [rocks, street, sc, sm, folk, ...skins] = await Promise.all([load('rocks'), ...(OPEN ? [load('street'), pic('street_c', true), pic('street_m'), load('people'), ...Array.from({ length: FOLK }, (_, i) => pic('person' + i, true))] : [])]);
 // Felsen: Form vom Scan, Oberfläche aus js/pbr.js
 if (rocks) for (const g of Object.values(rocks)) { const n = g.attributes.position.count; g.deleteAttribute('uv'); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); g.setAttribute('ml', new THREE.BufferAttribute(new Float32Array(n).fill(LAYER.rock), 1)); }
 export const rockModel = k => rocks?.['r' + k % 5] ?? null;
 export const STREET = street && sc && sm ? { parts: street, map: sc, arm: sm } : null;
+// Menschen: je Figur ein feines und ein einfaches Netz, Bild und Gelenkpunkte
+export const FIGURES = folk && skins.every(Boolean) ? skins.map((map, i) => ({ near: folk['near' + i], far: folk['far' + i], map })) : null;
 // Viele Möbel in einem Netz sammeln: Name, Ort, Drehung um die Hochachse, Größe
 export class Pile {
   l = []; n = 0; f = 0;
