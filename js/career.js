@@ -17,13 +17,13 @@ export function tune(spec, u) {
 }
 // Eigener Lack: { c, a, f } = Farbe, Zweitfarbe, Oberfläche; sonst null
 export const LACK = 500, cleanLack = p => p && [p.c, p.a].every(v => /^#[0-9a-f]{6}$/i.test(v)) ? { c: p.c, a: p.a, f: int(p.f, 0, 3) } : null;
-export const FULL = { motor: 3, reifen: 3, bremsen: 3, gewicht: 3, aero: 3 };
+export const FULL = { motor: 3, reifen: 3, bremsen: 3, gewicht: 3, aero: 3 }, HALF = { motor: 2, reifen: 2, bremsen: 2, gewicht: 2, aero: 2 };
 // Das Lachgas gibt es nicht mehr: Bezahltes aus alten Spielständen kommt zurück
 const refund = ups => Object.keys(SHOP).reduce((s, c) => s + STAGE.slice(0, int(ups?.[c]?.nitro, 0, 3)).reduce((a, p) => a + round(p * SHOP[c].f * .8), 0), 0);
 // Mit dem Geheimauto füllt sich das Konto einmalig auf diesen Betrag
 export const JACKPOT = 1e6;
 export const levelAt = xp => { let n = 1; while (xp >= need(n + 1)) n++; return n; }, need = n => 250 * n * (n - 1); // Erfahrung bis Level n
-const DIFF = [.75, 1, 1.4, 2], POS = [1, .65, .45, .3, .2, .12], WX = { dry: 1, rain: 1.15, snow: 1.25 };
+const DIFF = [.4, .5, .6, .7, .85, 1, 1.2, 1.5, 2, 3], POS = [1, .65, .45, .3, .2, .12], WX = { dry: 1, rain: 1.15, snow: 1.25 };
 export const POINTS = [25, 18, 15, 12, 10, 8], CUP_PRIZE = [15000, 8000, 4000], CUP_LAPS = 2;
 // Aufgaben: n = Ziel, f(e) = Fortschritt durch ein Ergebnis e, best = nur der größte Einzelwert zählt
 export const TASKS = [
@@ -32,7 +32,7 @@ export const TASKS = [
   { id: 'fast2', text: 'Fahre in 2 Rennen die schnellste Runde', n: 2, pay: 3000, f: e => +!!e.fastest }, { id: 'rain', text: 'Gewinne ein Rennen im Regen', n: 1, pay: 2500, f: e => +(e.pos === 1 && e.weather === 'rain') },
   { id: 'v260', text: 'Erreiche 260 km/h', n: 260, pay: 2000, unit: 'km/h', best: 1, f: e => e.top ?? 0 }, { id: 'kueste', text: 'Gewinne auf der Costa Palma', n: 1, pay: 3000, f: e => +(e.pos === 1 && e.track === 'kueste') },
   { id: 'time', text: 'Fahre im Zeitfahren eine neue Bestzeit', n: 1, pay: 2000, f: e => +!!e.record }, { id: 'nacht', text: 'Gewinne in der Neonstadt', n: 1, pay: 3000, f: e => +(e.pos === 1 && e.track === 'nacht') },
-  { id: 'hard', text: 'Gewinne gegen schwere Gegner', n: 1, pay: 5000, f: e => +(e.pos === 1 && e.diff >= 2) }, { id: 'long', text: 'Beende 2 Rennen über mindestens 3 Runden', n: 2, pay: 3000, f: e => +(e.pos > 0 && e.laps >= 3) },
+  { id: 'hard', text: 'Gewinne gegen schwere Gegner', n: 1, pay: 5000, f: e => +(e.pos === 1 && e.diff >= 7) }, { id: 'long', text: 'Beende 2 Rennen über mindestens 3 Runden', n: 2, pay: 3000, f: e => +(e.pos > 0 && e.laps >= 3) },
 ];
 const taskById = id => TASKS.find(t => t.id === id);
 
@@ -47,7 +47,7 @@ export class Career {
     // Offene Welt: Sterne je Blitzer und Schanze, gefundene Tafeln und Orte, beste Plätze, letzter Standort
     const w = d.world ?? {}, map = (o, hi) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).slice(0, 99).map(([k, v]) => [k, int(v, 0, hi)])), ids = a => [...new Set(Array.isArray(a) ? a.filter(v => typeof v === 'string' || Number.isInteger(v)) : [])].slice(0, 99); this.world = { cams: map(w.cams, 3), jumps: map(w.jumps, 3), boards: ids(w.boards), places: ids(w.places), races: map(w.races, 6), pos: Array.isArray(w.pos) && w.pos.length === 3 && w.pos.every(Number.isFinite) ? w.pos : null };
     this.tasks = (Array.isArray(d.tasks) ? d.tasks : []).filter(t => t && taskById(t.id)).slice(0, 3).map(t => ({ id: t.id, v: Math.max(0, +t.v || 0) })); this.fill();
-    const c = d.cup; this.cup = c && Array.isArray(c.points) && c.points.length === 6 ? { round: int(c.round, 0, TRACKS.length - 1), diff: int(c.diff, 0, 3), points: c.points.map(p => int(p, 0, 999)), wx: TRACKS.map((t, i) => t.weather.includes(c.wx?.[i]) ? c.wx[i] : 'dry') } : null;
+    const c = d.cup; this.cup = c && Array.isArray(c.points) && c.points.length === 6 ? { round: int(c.round, 0, TRACKS.length - 1), diff: c.v === 2 ? int(c.diff, 0, 9) : [3, 5, 7, 8][int(c.diff, 0, 3)], v: 2, points: c.points.map(p => int(p, 0, 999)), wx: TRACKS.map((t, i) => t.weather.includes(c.wx?.[i]) ? c.wx[i] : 'dry') } : null;
   }
   data() { const { money, xp, streak, wins, races, cups, next, owned, ups, paint, medals, tasks, cup, world, rich } = this; return { money, xp, streak, wins, races, cups, next, owned, ups, paint, medals, tasks, cup, world, rich }; }
   commit() { this.save(this.data()); }
@@ -80,7 +80,7 @@ export class Career {
   // Zeitfahren: medal 0..3 (Bronze, Silber, Gold); jede Medaille zahlt je Strecke einmal
   record(track, medal) { const before = this.level, out = [], old = this.medals[track] ?? 0; for (let m = old + 1; m <= medal; m++) out.push([`${['', 'Bronze', 'Silber', 'Gold'][m]} auf ${trackById(track).name}`, [0, 1500, 3000, 6000][m]]); this.medals[track] = Math.max(old, medal); this.run({ record: 1 }, out); return this.book(out, 40, before); }
   // Meisterschaft über alle Strecken
-  startCup(diff, rnd = Math.random) { this.cup = { round: 0, diff: int(diff, 0, 3), points: [0, 0, 0, 0, 0, 0], wx: TRACKS.map(t => rnd() < .6 ? 'dry' : t.weather[Math.floor(rnd() * t.weather.length)]) }; this.commit(); }
+  startCup(diff, rnd = Math.random) { this.cup = { round: 0, diff: int(diff, 0, 9), v: 2, points: [0, 0, 0, 0, 0, 0], wx: TRACKS.map(t => rnd() < .6 ? 'dry' : t.weather[Math.floor(rnd() * t.weather.length)]) }; this.commit(); }
   // order: Fahrernummern (0 = Spieler) in Zielreihenfolge
   cupRace(order) {
     const c = this.cup; order.forEach((n, i) => c.points[n] += POINTS[i] ?? 0); const table = c.points.map((p, i) => [i, p]).sort((a, b) => b[1] - a[1] || a[0] - b[0]); if (++c.round < TRACKS.length) { this.commit(); return { table, done: false }; }
