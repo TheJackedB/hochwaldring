@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three.module.js';
 import { patch } from './gfx.js';
 import { at, box, CON, MET, WOOD, W } from './props.js';
 import { facadeMaterial, shopMaterial, shopTextures, STYLE, GROUND, SHOPS, BRAND } from './facade.js';
-import { CITY } from './map.js';
+import { CITY, inSite } from './map.js';
 const PAINT = 40 + MET, PLASTER = 40 + CON; // frisch gestrichen, ohne Abplatzer
 const hash = (a, b = 0) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 const TONE = [[0xb5a88f, 0xa8a49a, 0xc0ab86, 0x9d8d7c, 0xb39a8a, 0xa9b0a4], [0x7a3b28, 0x8a4a32, 0x6a3428, 0x94604a, 0x5e4a42], [0xb9b4a8, 0xa9b2b6, 0xc2b39a, 0xb08a70, 0x9aa39a], [0x8a8d92, 0x5a626c, 0xa39a8c, 0x6c6f72], [0x4a5258, 0x5a564c, 0x3c464e], [0xb8ab92, 0xa89c88, 0xc0b8a8, 0x9a9184]];
@@ -75,7 +75,7 @@ function dress(t, K, glass, signs) {
 // Bänke, Papierkörbe, Briefkästen und Haltestellen am Gehweg eines Blocks
 function furniture(B, K) {
   const E = CITY.step / 2 - 8.1, y = B.y + .06; for (let f = 0; f < 4; f++) { const [nx, nz] = FACE[f], put = (u, d, w, l, a, b, c, ml, un = false) => { const x = B.x + nx * (E - d) + nz * u, z = B.z + nz * (E - d) - nx * u, hx = nx ? l / 2 : w / 2, hz = nx ? w / 2 : l / 2; K.box(x - hx, x + hx, y + a, y + b, z - hz, z + hz, c, ml, un); };
-    for (let u = -70; u < 75; u += 17) { const h = hash(B.id + f * 3, u); if (h < .28) { for (let i = 0; i < 3; i++) put(u, .02 + i * .15, 1.8, .12, .42, .47, 0x8a5a34, WOOD, true); for (let i = 0; i < 2; i++) put(u, -.12, 1.8, .05, .58 + i * .17, .7 + i * .17, 0x8a5a34, WOOD); for (const q of [-.7, .7]) put(u + q, .15, .06, .5, 0, .42, 0x23272b, MET); } else if (h < .45) { put(u, 0, .42, .42, .12, .85, 0x3a5a44, PAINT); put(u, 0, .48, .48, .85, .92, 0x23272b, MET); put(u, 0, .1, .1, 0, .12, 0x23272b, MET); } else if (h < .53) { put(u, 0, .5, .4, .55, 1.4, 0xf0b81a, PAINT); put(u, 0, .08, .08, 0, .55, 0x3b4046, MET); put(u, -.205, .34, .01, 1.12, 1.18, 0x14181c, PAINT); }
+    for (let u = -70; u < 75; u += 17) { if (inSite(B.x + nx * E + nz * u, B.z + nz * E - nx * u)) continue; const h = hash(B.id + f * 3, u); if (h < .28) { for (let i = 0; i < 3; i++) put(u, .02 + i * .15, 1.8, .12, .42, .47, 0x8a5a34, WOOD, true); for (let i = 0; i < 2; i++) put(u, -.12, 1.8, .05, .58 + i * .17, .7 + i * .17, 0x8a5a34, WOOD); for (const q of [-.7, .7]) put(u + q, .15, .06, .5, 0, .42, 0x23272b, MET); } else if (h < .45) { put(u, 0, .42, .42, .12, .85, 0x3a5a44, PAINT); put(u, 0, .48, .48, .85, .92, 0x23272b, MET); put(u, 0, .1, .1, 0, .12, 0x23272b, MET); } else if (h < .53) { put(u, 0, .5, .4, .55, 1.4, 0xf0b81a, PAINT); put(u, 0, .08, .08, 0, .55, 0x3b4046, MET); put(u, -.205, .34, .01, 1.12, 1.18, 0x14181c, PAINT); }
       else if (h > .95) { for (const q of [-1.9, 1.9]) for (const d of [.2, 1.4]) put(u + q, d, .07, .07, 0, 2.4, 0x3b4046, MET); put(u, .8, 4.2, 1.6, 2.4, 2.5, 0x3b4046, MET, true); put(u, 1.42, 3.8, .03, .3, 2.2, 0x9ab0b8, PAINT); put(u - .4, 1.15, 2.4, .35, .42, .48, 0x8a5a34, WOOD, true); put(u + 1.92, .8, .05, 1.1, .5, 2, 0x1d3557, PAINT); } } }
 }
 

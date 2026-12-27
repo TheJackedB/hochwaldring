@@ -13,6 +13,8 @@ export function tune(spec, u) {
   if (!u || !UPS.some(o => u[o.id])) return spec; const { motor = 0, reifen = 0, bremsen = 0, gewicht = 0, aero = 0 } = u, m = 1 - .03 * gewicht;
   return { ...spec, torque: spec.torque.map(([r, t]) => [r, t * (1 + .05 * motor)]), mu: spec.mu * (1 + .022 * reifen), brake: spec.brake * (1 + .07 * bremsen), m: Math.round(spec.m * m), Iz: spec.Iz * m, cla: spec.cla * (1 + .08 * aero), cda: spec.cda * (1 + .008 * aero) };
 }
+// Eigener Lack: { c, a, f } = Farbe, Zweitfarbe, Oberfläche; sonst null
+export const LACK = 500, cleanLack = p => p && [p.c, p.a].every(v => /^#[0-9a-f]{6}$/i.test(v)) ? { c: p.c, a: p.a, f: int(p.f, 0, 3) } : null;
 export const FULL = { motor: 3, reifen: 3, bremsen: 3, gewicht: 3, aero: 3 };
 export const nitroTank = lv => [0, 3, 5, 7][lv ?? 0]; // Sekunden Schub, lädt langsam nach
 export const levelAt = xp => { let n = 1; while (xp >= need(n + 1)) n++; return n; }, need = n => 250 * n * (n - 1); // Erfahrung bis Level n
@@ -34,13 +36,14 @@ export class Career {
     const d = data && typeof data === 'object' ? data : {}; this.save = save; this.money = int(d.money ?? 3000, 0, 1e9); this.xp = int(d.xp, 0, 1e9); this.streak = int(d.streak, 0, 999); this.wins = int(d.wins, 0, 1e6); this.races = int(d.races, 0, 1e6); this.cups = int(d.cups, 0, 1e6); this.next = int(d.next, 0, 1e6);
     this.owned = ['m2', ...Object.keys(SHOP).filter(c => c !== 'm2' && Array.isArray(d.owned) && d.owned.includes(c))];
     this.ups = Object.fromEntries(Object.keys(SHOP).map(c => [c, Object.fromEntries(UPS.map(u => [u.id, int(d.ups?.[c]?.[u.id], 0, 3)]))]));
+    this.paint = Object.fromEntries(Object.keys(SHOP).map(c => [c, cleanLack(d.paint?.[c])]).filter(e => e[1]));
     this.medals = Object.fromEntries(TRACKS.map(t => [t.id, int(d.medals?.[t.id], 0, 3)]));
     // Offene Welt: Sterne je Blitzer und Schanze, gefundene Tafeln und Orte, beste Plätze, letzter Standort
     const w = d.world ?? {}, map = (o, hi) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).slice(0, 99).map(([k, v]) => [k, int(v, 0, hi)])), ids = a => [...new Set(Array.isArray(a) ? a.filter(v => typeof v === 'string' || Number.isInteger(v)) : [])].slice(0, 99); this.world = { cams: map(w.cams, 3), jumps: map(w.jumps, 3), boards: ids(w.boards), places: ids(w.places), races: map(w.races, 6), pos: Array.isArray(w.pos) && w.pos.length === 3 && w.pos.every(Number.isFinite) ? w.pos : null };
     this.tasks = (Array.isArray(d.tasks) ? d.tasks : []).filter(t => t && taskById(t.id)).slice(0, 3).map(t => ({ id: t.id, v: Math.max(0, +t.v || 0) })); this.fill();
     const c = d.cup; this.cup = c && Array.isArray(c.points) && c.points.length === 6 ? { round: int(c.round, 0, 3), diff: int(c.diff, 0, 3), points: c.points.map(p => int(p, 0, 999)), wx: TRACKS.map((t, i) => t.weather.includes(c.wx?.[i]) ? c.wx[i] : 'dry') } : null;
   }
-  data() { const { money, xp, streak, wins, races, cups, next, owned, ups, medals, tasks, cup, world } = this; return { money, xp, streak, wins, races, cups, next, owned, ups, medals, tasks, cup, world }; }
+  data() { const { money, xp, streak, wins, races, cups, next, owned, ups, paint, medals, tasks, cup, world } = this; return { money, xp, streak, wins, races, cups, next, owned, ups, paint, medals, tasks, cup, world }; }
   commit() { this.save(this.data()); }
   get level() { return levelAt(this.xp); }
   // Anteil bis zum nächsten Level
@@ -49,6 +52,7 @@ export class Career {
   // Warum ein Auto nicht kaufbar ist: 'owned', 'level', 'money' oder null
   block(car) { const s = SHOP[car]; return !s || this.has(car) ? 'owned' : this.level < s.level ? 'level' : this.money < s.price ? 'money' : null; }
   buy(car) { if (this.block(car)) return false; this.money -= SHOP[car].price; this.owned.push(car); this.commit(); return true; }
+  lacquer(car, p) { p = cleanLack(p); if (!p || !this.has(car) || this.money < LACK) return false; this.money -= LACK; this.paint[car] = p; this.commit(); return true; }
   upgrade(car, up) { if (!this.has(car) || !UPS.some(u => u.id === up)) return false; const p = upPrice(car, up, this.ups[car][up]); if (p == null || p > this.money) return false; this.money -= p; this.ups[car][up]++; this.commit(); return true; }
   fill() { while (this.tasks.length < 3) { const t = TASKS[this.next++ % TASKS.length]; if (!this.tasks.some(o => o.id === t.id)) this.tasks.push({ id: t.id, v: 0 }); } }
   taskPay(t) { return round(t.pay * (1 + .1 * (this.level - 1))); }
