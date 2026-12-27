@@ -11,8 +11,10 @@ function cards() { const pos = [], nor = [], uv = [], col = [], c = new THREE.Co
   geo() { const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); return g; } }; }
 const limb = (a, b, r0, r1, seg = 6) => { const g = new THREE.CylinderGeometry(r1, r0, a.distanceTo(b), seg, 1, true), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * Math.max(1, Math.round(r0 * 9)), u.getY(i) * a.distanceTo(b) * .6); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, b.clone().sub(a).normalize())); return g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); };
 function spruce(seed, H, wide) {
-  const r = rng(seed), c = cards(), nf = p => V(p.x, Math.hypot(p.x, p.z) * .55 + .35, p.z).normalize(), whorls = 34;
-  for (let k = 0; k < whorls; k++) { const t = k / (whorls - 1), y = H * (.1 + .87 * t), R = wide * (1 - t) ** .82 + .3, n = t > .8 ? 5 : 8; for (let i = 0; i < n; i++) { const a = (i + r() * .6 + k * .37) / n * 6.283, l = R * (.8 + r() * .38), w = l * (.4 + r() * .1) + .12, tilt = .28 * t - .1 + (r() - .5) * .16, d = V(Math.cos(a) * l, tilt * l, Math.sin(a) * l), side = V(-Math.sin(a) * w, (r() - .5) * w * .7, Math.cos(a) * w), v = r() > .5 ? .5 : 0; c.card(V(0, y + (r() - .5) * H * .035, 0), d, side, l * (.2 - t * .12), 3, [0, v, 1, v + .5], nf, 0xffffff, (p, T) => (.4 + .75 * T) * (.8 + .3 * t)); } }
+  const r = rng(seed), c = cards(), nf = p => V(p.x, Math.hypot(p.x, p.z) * .55 + .35, p.z).normalize(), n = 340;
+  // Äste ohne Etagen: jeder mit eigener Länge, unten hängend, oben steigend, um die eigene Achse gekippt
+  for (let k = 0; k < n; k++) { const t = ((k + r()) / n) ** 1.12, a = k * 2.39996 + r() * .7, l = (wide * (1 - t) ** .86 * Math.min(1, .78 + t * 3) + .32) * (.68 + r() * .5), w = l * (.3 + r() * .12) + .12, tilt = -.22 + .75 * t + (r() - .5) * .3, roll = (r() - .5) * 1.3, cr = Math.cos(roll) * w, d = V(Math.cos(a) * l, tilt * l, Math.sin(a) * l), side = V(-Math.sin(a) * cr, Math.sin(roll) * w, Math.cos(a) * cr), v = r() > .5 ? .5 : 0;
+    c.card(V(0, H * (.09 + .87 * t), 0), d, side, l * (.26 - t * .2), 3, [0, v, 1, v + .5], nf, 0xffffff, (p, T) => (.34 + .82 * T) * (.82 + .3 * t) * (.86 + .28 * (k * .618 % 1))); }
   for (const a of [0, 1.05, 2.1]) c.card(V(0, H * .9, 0), V(0, H * .13, 0), V(Math.cos(a) * .22, 0, Math.sin(a) * .22), 0, 1, [.55, 0, 1, .5], nf, 0xffffff, () => 1);
   return { leaf: c.geo(), wood: limb(V(0, -.4, 0), V(0, H * .97, 0), H * .024, .02, 9), H: H * 1.04, W: wide * 1.25 };
 }
@@ -39,9 +41,9 @@ function cactus(seed, H, arms) {
 }
 // Vier Arten je Landschaft: 0 und 2 rundlich, 1 und 3 hoch. bg: Saumfarbe des Fernbilds
 const SPECIES = {
-  wald: (L, W, b, bi) => { const sp = L(sprays()); return [{ ...broad(31, 9, 3.3, 190), lm: L(foliage(5, [104, 140, 54], 21, 2100)), wm: b }, { ...spruce(32, 12, 2.9), lm: sp, wm: b, bg: 0x2a4c24 }, { ...broad(33, 10.5, 2.5, 150, .9), lm: L(foliage(8, [138, 158, 66], 14, 2300)), wm: bi }, { ...spruce(34, 14, 2.1), lm: sp, wm: b, bg: 0x2a4c24 }]; },
+  wald: (L, W, b, bi) => { const sp = L(sprays()); return [{ ...broad(31, 9, 3.3, 190), lm: L(foliage(5, [104, 140, 54], 21, 2100, 'beech')), wm: b }, { ...spruce(32, 12, 2.9), lm: sp, wm: b, bg: 0x2a4c24 }, { ...broad(33, 10.5, 2.5, 150, .9), lm: L(foliage(8, [138, 158, 66], 14, 2300, 'birch')), wm: bi }, { ...spruce(34, 14, 2.1), lm: sp, wm: b, bg: 0x2a4c24 }]; },
   wueste: (L, W, b) => { const k = L(cactusSkin()); return [{ ...broad(41, 2.1, 1.3, 90), lm: L(foliage(5, [150, 140, 84], 9, 2600)), wm: b, bg: 0x6a6238 }, { ...cactus(42, 5.2, 2), lm: k, wm: b, bg: 0x4c6034 }, { ...broad(43, 1.3, 1.1, 70), lm: L(foliage(8, [178, 158, 98], 8, 2400)), wm: b, bg: 0x7a6a40 }, { ...cactus(44, 6.8, 4), lm: k, wm: b, bg: 0x4c6034 }]; },
-  kueste: (L, W, b) => { const f = L(frond()); return [{ ...broad(51, 6, 2.7, 170), lm: L(foliage(5, [122, 138, 92], 11, 2500)), wm: b, bg: 0x565f3e }, { ...palm(52, 9.5), lm: f, wm: b, bg: 0x47692c }, { ...broad(53, 8.5, 3.6, 170, .8), lm: L(foliage(8, [74, 112, 50], 12, 2700)), wm: b, bg: 0x33501f }, { ...palm(54, 12), lm: f, wm: b, bg: 0x47692c }]; },
+  kueste: (L, W, b) => { const f = L(frond()); return [{ ...broad(51, 6, 2.7, 170), lm: L(foliage(5, [122, 138, 92], 11, 2500)), wm: b, bg: 0x565f3e }, { ...palm(52, 9.5), lm: f, wm: b, bg: 0x47692c }, { ...broad(53, 8.5, 3.6, 170, .8), lm: L(foliage(8, [74, 112, 50], 12, 2700, 'beech')), wm: b, bg: 0x33501f }, { ...palm(54, 12), lm: f, wm: b, bg: 0x47692c }]; },
   stadt: (L, W, b, bi) => SPECIES.wald(L, W, b, bi), welt: (L, W, b, bi) => SPECIES.wald(L, W, b, bi),
 };
 // Arten: Buche, Fichte, Birke, schlanke Fichte
