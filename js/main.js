@@ -17,6 +17,7 @@ import { compile } from './pbr.js';
 import { UltraPost } from './ultra.js';
 import { UltraFx } from './ultrafx.js';
 import { RearView } from './rearview.js';
+import { BENCH, runBench } from './bench.js';
 import { Net, cleanCode } from './net.js';
 import { TRACKS, TRACK, WORLD, OPEN, NIGHT, cleanTrack, trackById } from './tracks.js';
 import { buildMap } from './map.js';
@@ -28,7 +29,7 @@ import { Navi, findCorners } from './navi.js';
 import { measure } from './measure.js';
 import * as ui from './garage.js';
 const $ = id => document.getElementById(id), clamp = (v, a, b) => v < a ? a : v > b ? b : v, DT = 1 / 120;
-const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('hochwald.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('hochwald.' + k, JSON.stringify(v)); } catch { } } };
+const store = BENCH ? { get: (k, d) => k === 'set' ? BENCH.set : d, set() { } } : { get(k, d) { try { return JSON.parse(localStorage.getItem('hochwald.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('hochwald.' + k, JSON.stringify(v)); } catch { } } };
 const fmt = t => { if (t == null) return '–'; const m = Math.round(t * 1000); return `${m / 60000 | 0}:${String(m / 1000 % 60 | 0).padStart(2, '0')}.${String(m % 1000).padStart(3, '0')}`; };
 const COLORS = [['#c9201a', '#f2f2ee', 'Rot'], ['#f2f2ee', '#c9201a', 'Weiß'], ['#17508f', '#f3c417', 'Blau'], ['#f3c417', '#1d1f22', 'Gelb'], ['#2a2d31', '#e8641b', 'Graphit'], ['#17a3a8', '#f2f2ee', 'Türkis']];
 const RIVALS = [['Varga', '#1f7a4d', '#f2f2ee', '7', 'm4'], ['Lindqvist', '#2f6fc0', '#f2f2ee', '21', 'c63'], ['Okoro', '#e8641b', '#1d1f22', '33', 'burger'], ['Bellini', '#d9d9d2', '#17508f', '48', 'm2'], ['Hartwig', '#6d2b7d', '#f3c417', '90', 'gt3']];
@@ -173,8 +174,8 @@ addEventListener('keydown', e => {
   if (state === 'menu' || e.ctrlKey || e.metaKey) return; if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code) && state === 'drive') e.preventDefault();
   if (!e.repeat) { if (overlay && (e.code === 'Escape' || e.code === 'KeyP')) resume(); else if (state === 'drive' && !overlay) act({ KeyQ: 'down', KeyE: 'up', KeyC: 'cam', KeyR: 'reset', KeyM: 'map', Enter: 'go', KeyF: 'go', Comma: 'left', Period: 'right', KeyH: 'hazard', Escape: 'pause', KeyP: 'pause' }[e.code]); else if (state === 'pause' && (e.code === 'Escape' || e.code === 'KeyP')) resume(); } keys[e.code] = true;
 });
-addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (state === 'drive' && !together() && !window.__test) pause(); });
-document.addEventListener('visibilitychange', () => document.hidden && state === 'drive' && !together() && pause());
+addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (state === 'drive' && !together() && !window.__test && !BENCH) pause(); });
+document.addEventListener('visibilitychange', () => document.hidden && state === 'drive' && !together() && !BENCH && pause());
 function act(a) {
   if (a === 'down') me.car.shift(-1); if (a === 'up') me.car.shift(1); if (a === 'pause') pause(); if (a === 'left') signal(1); if (a === 'right') signal(-1); if (a === 'hazard') signal(2);
   if (a === 'cam') { set.cam = (set.cam + 1) % 3; store.set('set', set); camPos = null; }
@@ -460,7 +461,7 @@ function render(dt, f = 1) { for (const c of active) draw(c, f, state === 'pause
   else blur.render(scene, cam, amount, drops, U.uTime.value, LEVELS[lv], [8, 12, 16][quality], quality > 1 ? world.light.far : null);
   if (mirOn) rear.show($('mirror')); }
 function frame(now) {
-  requestAnimationFrame(frame); if (window.__test) return; const raw = (now - last) / 1000, dt = clamp(raw, 0, .1); last = now;
+  requestAnimationFrame(frame); if (window.__test || BENCH) return; const raw = (now - last) / 1000, dt = clamp(raw, 0, .1); last = now;
   if (running()) advance(dt);
   render(dt, clamp(acc / DT, 0, 1));
   if (state === 'drive') { pace(raw * 1000); showFps(raw * 1000); }
@@ -473,6 +474,7 @@ async function launch() {
   $('load').remove(); world.view(set.far / 100); last = performance.now(); requestAnimationFrame(frame);
   // Gegner: Detailmodelle und Shader im Hintergrund, sonst stockt das Bild, sobald einer zum ersten Mal nah kommt
   for (const c of cars.slice(1)) { await new Promise(r => setTimeout(r, window.__test ? 0 : 60)); c.view.setNear(true); c.view.setNear(false); await prepare(c.view.root); }
-  if (!window.__test) await snd.prepare([set.car, ...CARS.map(c => c.id)]);
+  if (!window.__test && !BENCH) await snd.prepare([set.car, ...CARS.map(c => c.id)]);
 }
-setup(); show('menu'); lobbyUi(); $('gl').after($('load')); /* hinter das Menü */ { let t = 'race', code = null, hosting = null; try { hosting = sessionStorage.getItem('hochwald.host'); sessionStorage.removeItem('hochwald.host'); t = sessionStorage.getItem('hochwald.tab') ?? t; code = sessionStorage.getItem('hochwald.rejoin'); sessionStorage.removeItem('hochwald.rejoin'); } catch { } openTab(tabs.some(b => b.dataset.tab === t) ? t : 'race'); if (code) { openTab('race'); $('m-online').checked = true; $('ncode').value = code; connect(cleanCode(code)); } else if (hosting) { openTab('race'); $('m-online').checked = true; connect(); } else invite(); } const ready = launch().catch(e => { console.error(e); }); if (window.__test) await ready; window.__game = { roam, M, startEvent, endEvent, openShop, resume, signal, tags, padUi, advance, get shop() { return shop; }, guideTo, openMap, choose, mapFly, mapGo, get mode() { return mode; }, get event() { return event; }, navi, career, status, goTrack, tick, render, cars, get T() { return T; }, begin, put, wx, applyWeather, ultra: () => ultra, ufx, flames, snd, setCar, world, U, SUN, blur, ready, pace, showFps, get lv() { return lv; }, set lv(v) { lv = v; }, get tier() { return quality; }, quality: applyTier, get net() { return net; }, get active() { return active; }, get state() { return state; }, get clock() { return clock; }, set, scene, renderer, keys, look, cam, lod: (c, s) => { lod(c.position); world.nearTrees(true); if (s != null) { world.plants(c.position, s, quality, true); } } };
+setup(); show('menu'); lobbyUi(); $('gl').after($('load')); /* hinter das Menü */ { let t = 'race', code = null, hosting = null; try { hosting = sessionStorage.getItem('hochwald.host'); sessionStorage.removeItem('hochwald.host'); t = sessionStorage.getItem('hochwald.tab') ?? t; code = sessionStorage.getItem('hochwald.rejoin'); sessionStorage.removeItem('hochwald.rejoin'); } catch { } openTab(tabs.some(b => b.dataset.tab === t) ? t : 'race'); if (code) { openTab('race'); $('m-online').checked = true; $('ncode').value = code; connect(cleanCode(code)); } else if (hosting) { openTab('race'); $('m-online').checked = true; connect(); } else invite(); } const ready = launch().catch(e => { console.error(e); }); if (window.__test) await ready; window.__game = { roam, M, startEvent, endEvent, openShop, resume, signal, tags, padUi, advance, get shop() { return shop; }, guideTo, openMap, choose, mapFly, mapGo, get mode() { return mode; }, get event() { return event; }, navi, career, status, goTrack, tick, render, cars, get T() { return T; }, begin, put, wx, applyWeather, ultra: () => ultra, ufx, flames, snd, setCar, world, U, SUN, blur, ready, pace, showFps, get lv() { return lv; }, set lv(v) { lv = v; }, get tier() { return quality; }, quality: applyTier, get net() { return net; }, get active() { return active; }, get state() { return state; }, get clock() { return clock; }, set clock(v) { clock = v; }, set count(v) { count = v; }, jump() { camPos = null; plantAll = cubeAll = true; }, set, scene, renderer, keys, look, cam, lod: (c, s) => { lod(c.position); world.nearTrees(true); if (s != null) { world.plants(c.position, s, quality, true); } } };
+if (BENCH) ready.then(() => runBench(window.__game));

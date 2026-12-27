@@ -1,6 +1,7 @@
 // Die Strecken: Verlauf, Höhen, Landschaftstyp und Licht. Die Welt wird beim Laden für genau eine Strecke gebaut, ein Wechsel lädt die Seite neu.
 const S = Math.sin, C = Math.cos;
 // y(p): Höhe über den Umlauf p = 0..2π. smooth: wie stark Ecken gerundet werden. sun: Richtung und Höhe in Grad, env: Faktor fürs Himmelslicht passend zu sun (weglassen = beim Laden messen, test/ultra.cjs prüft ihn)
+import { BENCH } from './bench.js';
 export const TRACKS = [
   { id: 'hochwald', km: 7.7, name: 'Hochwaldring', text: 'Waldkurs in den Bergen, Abendsonne', theme: 'wald', smooth: 90, sun: [225, 14], env: .8395, weather: ['dry', 'rain', 'snow'],
     y: p => 30 + 15 * S(p - 0.5) + 9 * S(2 * p + 1.1) + 4.5 * S(5 * p + 0.4),
@@ -22,4 +23,5 @@ export const trackById = id => TRACKS.find(t => t.id === id) ?? TRACKS[0];
 export const cleanTrack = id => trackById(id).id;
 // Gewählte Strecke dieser Sitzung; außerhalb des Browsers der Hochwaldring
 let saved; try { saved = JSON.parse(globalThis.localStorage?.getItem('hochwald.set'))?.track; } catch { }
+if (BENCH) saved = BENCH.track;
 export const OPEN = saved === WORLD.id, TRACK = OPEN ? WORLD : trackById(saved), NIGHT = !!TRACK.night;
