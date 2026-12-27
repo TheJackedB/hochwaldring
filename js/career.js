@@ -1,7 +1,7 @@
 // Karriere: Geld, Fahrerlevel, Freischaltungen, Upgrades, Aufgaben, Medaillen und Meisterschaft. Reine Rechenlogik ohne Anzeige, geprüft in test/career.mjs.
 import { TRACKS, trackById } from './tracks.js';
 // Preis je Auto (kein Level nötig, nur Geld); f = Preisfaktor der Upgrades
-export const SHOP = { m2: { price: 0, f: 1 }, burger: { price: 12000, f: .8 }, m4: { price: 20000, f: 1.15 }, c63: { price: 38000, f: 1.35 }, gt3: { price: 60000, f: 1.6 }, lambo: { price: 0, f: 2, code: 42125 } };
+export const SHOP = { m2: { price: 0, f: 1 }, burger: { price: 12000, f: .8 }, m4: { price: 20000, f: 1.15 }, supra: { price: 28000, f: 1.25 }, c63: { price: 38000, f: 1.35 }, gtr: { price: 48000, f: 1.45 }, gt3: { price: 60000, f: 1.6 }, lambo: { price: 0, f: 2, code: 42125 } };
 // Prüfwert eines Geheimcodes, damit er nicht im Klartext dasteht
 const codeSum = t => [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 65521, 7);
 export const UPS = [
