@@ -7,7 +7,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const LIB = 'float rb(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}float ln(float d,float w){d=abs(d);return 1.-smoothstep(w,w+fwidth(d)*1.3+.0004,d);}';
 // Gebrauchter Rennlack: Nieten, Steinschlag und Kratzer bis aufs Blech, Staub unten, Ruß um die Auspuffrohre, Startnummer.
 // Maße kommen als Werte vom Auto (uDim: Achsen, Hecklage, Nummer an; uEx: Lage der Rohre). doors: Umrisse von Tür und Haube vorhanden
-const WORK_LIB = `uniform sampler2D uNum;uniform vec4 uDim,uEx;uniform highp sampler2DArray uA;float n3(vec3 p){vec3 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return mix(mix(mix(bh(i),bh(i+vec3(1,0,0)),f.x),mix(bh(i+vec3(0,1,0)),bh(i+vec3(1,1,0)),f.x),f.y),mix(mix(bh(i+vec3(0,0,1)),bh(i+vec3(1,0,1)),f.x),mix(bh(i+vec3(0,1,1)),bh(i+vec3(1,1,1)),f.x),f.y),f.z);}
+const WORK_LIB = `uniform sampler2D uNum;uniform float uNew,uMatt;uniform vec4 uDim,uEx;uniform highp sampler2DArray uA;float n3(vec3 p){vec3 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return mix(mix(mix(bh(i),bh(i+vec3(1,0,0)),f.x),mix(bh(i+vec3(0,1,0)),bh(i+vec3(1,1,0)),f.x),f.y),mix(mix(bh(i+vec3(0,0,1)),bh(i+vec3(1,0,1)),f.x),mix(bh(i+vec3(0,1,1)),bh(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float row(float t,float s,float d){return length(vec2((fract(t/s)-.5)*s,d));}`;
 const work = doors => `float wH=0.,wM=0.,wS=0.,wD=0.,wF=0.;{float sd=step(.5,abs(vON.x)),near=1.-smoothstep(6.,18.,distance(vWP,cameraPosition)),rv=9.,ed=0.;
 vec2 pa=vec2(o.z-uDim.x,o.y-.34),pb=vec2(o.z+uDim.y,o.y-.34);float ra=length(pa),r2=length(pb);
@@ -17,11 +17,11 @@ ${doors ? `if(sd>.5){float d=sDoor(vec2(o.z,o.y));if(o.y>.37&&o.y<.86)rv=min(rv,
 if(vON.y>.5&&o.z>.95){float d=sHood(vec2(ax,o.z));if(o.z<2.)rv=min(rv,row(o.z,.085,d+.022));ed=max(ed,.7*smoothstep(.03,0.,abs(d)));}` : ''}
 ed=max(ed,.75*smoothstep(1.6,2.3,o.z));float q=n3(o*47.)*.46+n3(o*121.)*.32+n3(o*260.)*.22,w=q+ed*.135;float chip=smoothstep(.785,.8,w),prim=smoothstep(.755,.767,w);
 float sc=smoothstep(.45,.9,1.-texture(uA,vec3((sd>.5?o.zy:o.xz)*.62,7.)).a)*smoothstep(.5,.72,n3(o*2.6))*near;
-if(uDim.w>.5){vec2 u=vec2(.5);if(sd>.5&&o.y<.9)u=vec2((o.x>0.?-1.:1.)*(o.z-.1)/.74+.5,(o.y-.6)/.37+.5);else if(vON.y>.6&&o.z>.9)u=vec2(o.x/.86+.5,(1.42-o.z)/.43+.5);else u=vec2(-1.);
+if(uDim.w>.5){vec2 u=vec2(.5);if(sd>.5&&o.y<.9)u=vec2((o.x>0.?-1.:1.)*(o.z-.1-.24*uNew)/mix(.74,.62,uNew)+.5,(o.y-.6+.03*uNew)/mix(.37,.31,uNew)+.5);else if(vON.y>.6&&o.z>.9)u=vec2(o.x/.86+.5,(1.42-o.z)/.43+.5);else u=vec2(-1.);
  if(all(lessThan(abs(u-.5),vec2(.5)))){float a=texture2D(uNum,u).r;float l=dot(diffuseColor.rgb,vec3(.3,.6,.1));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(l>.35?.012:.78),smoothstep(.45,.55,a));wF=smoothstep(.45,.55,a);}}
 wD=smoothstep(.6,.16,o.y)*(.25+.75*q)*.5+(sd*smoothstep(.75,.42,ra)*step(pa.x,0.)+sd*smoothstep(.75,.42,r2)*step(pb.x,0.))*.22*q;
 for(int i=0;i<2;i++){vec2 e=i==0?uEx.xy:uEx.zw;vec3 d=vec3(ax-e.x,o.y-e.y,o.z+uDim.z);d.y*=d.y>0.?.5:1.;wS+=exp(-dot(d,d)*34.);}wS=clamp(wS*(.35+1.3*q),0.,.96)*step(o.z,-1.4);
-rv=mix(9.,rv,step(.01,near));float R=.0085,rd=smoothstep(.0135,R,rv)*near;wH=sqrt(max(0.,1.-rv*rv/(R*R)))*.004*near-chip*.0004*near;
+rv=mix(9.,rv,step(.01,near)*(1.-uNew));float R=.0085,rd=smoothstep(.0135,R,rv)*near*(1.-uNew);chip*=1.-uNew;prim*=1.-uNew;sc*=1.-.8*uNew;wD*=1.-.6*uNew;wH=sqrt(max(0.,1.-rv*rv/(R*R)))*.004*near-chip*.0004*near;
 diffuseColor.rgb*=1.-.6*rd*step(R,rv);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.2,.19),prim);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.5,.49),max(chip,max(sc*.6,rd*step(rv,R)*.55)));
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.125,.085),wD*.62);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.011,.01,.009),wS);wM=clamp(max(max(prim,wS),wD*.8),0.,1.);wF=1.-(1.-wF)*(1.-wM)*(1.-clamp(sc*1.4,0.,1.))*(1.-rd);}`;
 // Metallic-Flakes unter dem Klarlack: Raster in Objektkoordinaten, jede Zelle mit eigener Normale. Die Zellen werden nie kleiner als ein Bildpunkt
@@ -43,7 +43,7 @@ export function skin(m, key, { base, strength, cut = '', gap = '', sdf = '', gla
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>' + (wear ? '\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat*=1.-wM;\n#endif' : ''))
       // „Ultra“: nur die scharfe Spiegelung zählt, die unscharfe Umgebung würde den Lack ausbleichen
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{float pk=1.-.6*uFine*step(.5,uCubeOn);reflectedLight.indirectSpecular*=pk;\n#ifdef USE_CLEARCOAT\nclearcoatSpecularIndirect*=pk;\n#endif\n}')
-      .replace('#include <opaque_fragment>', `${gap}{vec3 V=normalize(vWP-cameraPosition),n=normalize(vWN);if(dot(V,n)>0.)n=-n;${flakes ? FLAKES : ''}n=beads(n,vO,uWet*uFine*(1.-smoothstep(3.,9.,distance(vWP,cameraPosition))));float F=${base}+(1.-${base})*pow(1.-max(dot(-V,n),0.),5.)+uFine*(.09+.07*uWet);vec3 R=reflect(V,n);if(uCubeOn>0.)outgoingLight=mix(outgoingLight,min(textureCube(uCube,R).rgb,vec3(6.)),clamp(F*${strength},0.,1.)*uCubeOn${wear ? '*(1.-.9*wM)' : ''});${glass ? 'diffuseColor.a=clamp(diffuseColor.a+F*.9,0.,1.);' : ''}}\noutgoingLight*=1.-.9*gp;\n#include <opaque_fragment>`); };
+      .replace('#include <opaque_fragment>', `${gap}{vec3 V=normalize(vWP-cameraPosition),n=normalize(vWN);if(dot(V,n)>0.)n=-n;${flakes ? FLAKES : ''}n=beads(n,vO,uWet*uFine*(1.-smoothstep(3.,9.,distance(vWP,cameraPosition))));float F=${base}+(1.-${base})*pow(1.-max(dot(-V,n),0.),5.)+uFine*(.09+.07*uWet);vec3 R=reflect(V,n);if(uCubeOn>0.)outgoingLight=mix(outgoingLight,min(textureCube(uCube,R).rgb,vec3(6.)),clamp(F*${strength},0.,1.)*uCubeOn${wear ? '*(1.-.9*wM)*(1.-.8*uMatt)' : ''});${glass ? 'diffuseColor.a=clamp(diffuseColor.a+F*.9,0.,1.);' : ''}}\noutgoingLight*=1.-.9*gp;\n#include <opaque_fragment>`); };
   return m;
 }
 // Sammelt Teile je Material: put(Material, Geometrie, Lage)

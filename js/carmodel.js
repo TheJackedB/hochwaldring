@@ -7,6 +7,7 @@ import { BODIES } from './bodies.js';
 import { carById } from './cars.js';
 import { makeHi } from './detail.js';
 import { skin } from './parts.js';
+import { aventadorReady, loadAventador, farAventador, hiAventador, AVENTADOR } from './aventador.js';
 import { farBurger, hiBurger, burgerPts, BURGER_PLATE } from './burger.js';
 const FX = .9, both = (g, f) => { for (const m of [1, -1]) { g.save(); g.translate(FX, 0); g.scale(m, 1); f(m); g.restore(); } };
 const box = (w, h, d, x, y, z) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return g; };
@@ -49,7 +50,7 @@ function farCar(d) {
   const pts = { head: [hx, hy, faceZ(hx, hy, 1) + .04], tail: [.7, d.tail.p.v[0][1] - .03, faceZ(.7, d.tail.p.v[0][1] - .03, -1) - .04], ex: d.exhaust.flatMap(([x, y]) => [[x, y, -Z1 - .05], [-x, y, -Z1 - .05]]) };
   return { geo, rim: rimFar(d.rim), rimM: M(d.rimCol, .22, .95), pts, plate: [d.plateY, -Z1 - .012], mats: { dark, chrome, glass: glassM, lamp: M(0xffffff, .22, .1, { ...decal, map: T.front, emissiveMap: T.frontE, emissive: 0xfff3d8, emissiveIntensity: 1.6 }), side: M(0xffffff, .5, .1, { map: T.side, side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }) }, tail: () => M(0xffffff, .3, 0, { ...decal, map: T.rear, emissiveMap: T.rearE, emissive: 0xff1a10, emissiveIntensity: .5 }) };
 }
-const kinds = {}, kind = id => kinds[id] ??= BODIES[id] ? farCar(BODIES[id]) : { ...farBurger(), pts: burgerPts, plate: BURGER_PLATE };
+const kinds = {}, kind = id => id === 'lambo' && !aventadorReady() ? kind('m2') : kinds[id] ??= id === 'lambo' ? farAventador() : BODIES[id] ? farCar(BODIES[id]) : { ...farBurger(), pts: burgerPts, plate: BURGER_PLATE };
 // Blinker: Leuchten vorn, hinten und an den Spiegeln, je Seite ein Netz
 const amberM = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, .62, .005) }), amberG = {};
 const amber = (id, pts) => amberG[id] ??= [1, -1].map(s => { const b = BODIES[id], [hx, hy, hz] = pts.head, [tx, ty, tz] = pts.tail, C = b && shape(b).C, l = [box(.2, .035, .05, s * hx, hy - .1, hz - .03), box(.2, .05, .05, s * tx, ty - .02, tz + .03)]; if (C) l.push(box(.12, .022, .02, s * 1.02, C.belt + .1, C.f - .335)); else l.push(box(.04, .06, .2, s * .98, hy, 0)); return joinGeo(l.map(g => g.toNonIndexed())); });
@@ -59,7 +60,7 @@ const shadowM = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: fal
 export function makeCar(color, accent, num, id = 'm2') {
   const root = new THREE.Group(), shell = new THREE.Group(); root.add(shell);
   const nt = document.createElement('canvas'); nt.width = 512; nt.height = 256; { const g = nt.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 512, 256); g.fillStyle = '#fff'; g.font = 'italic 900 236px Saira, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(num, 246, 136, 470); }
-  const nTex = new THREE.CanvasTexture(nt); nTex.anisotropy = 8; const wear = { uNum: { value: nTex }, uDim: { value: new THREE.Vector4() }, uEx: { value: new THREE.Vector4() }, uFlk: { value: new THREE.Vector4() } };
+  const nTex = new THREE.CanvasTexture(nt); nTex.anisotropy = 8; const wear = { uNum: { value: nTex }, uDim: { value: new THREE.Vector4() }, uEx: { value: new THREE.Vector4() }, uFlk: { value: new THREE.Vector4() }, uNew: { value: 0 }, uMatt: { value: 0 } };
   const paint = skin(new THREE.MeshPhysicalMaterial({ color, roughness: .36, metalness: .35, clearcoat: 1, clearcoatRoughness: .05, side: THREE.DoubleSide }), 'farpaint', { base: '.06', strength: '.9', wear }), acc = M(accent, .4, .1, { side: THREE.DoubleSide });
   const plate = M(0xffffff, .5, 0), wheels = [0, 1, 2, 3].map(i => { const st = new THREE.Group(), sp = new THREE.Group(); st.position.set(i % 2 ? -.82 : .82, SPEC.R, 1); st.add(sp); root.add(st); return { st, sp }; });
   const ind = [0, 1].map(() => { const m = new THREE.Mesh(amberG.x, amberM); m.visible = false; return m; }); let hi = null, near = false, far = [], casts = [], id0 = null;
@@ -67,22 +68,24 @@ export function makeCar(color, accent, num, id = 'm2') {
   const view = { wear, root, shell, wheels, paint, acc, tailM: [], lampM: [], pts: null,
     // Lack: Farbe, Zweitfarbe, Oberfläche. Gilt auch für das Nahmodell, sobald es entsteht
     lack(c, a, f = 0) { paint.color.set(c); acc.color.set(a); view.fin = f; view.coat(); },
-    coat() { const k = paint.color.clone().lerp(WHITE, .45); wear.uFlk.value.set(k.r, k.g, k.b, FLAKE[view.fin ?? 0] ?? 0); const F = FINISH[view.fin ?? 0]?.[1], l = new Set([paint]); for (const o of hi ?? []) o.traverse(m => m.material?.color === paint.color && l.add(m.material)); for (const m of l) { const d = m.userData.coat ??= [m.roughness, m.metalness, m.clearcoat]; [m.roughness, m.metalness, m.clearcoat] = F ?? d; } },
+    coat() { wear.uMatt.value = view.fin === 2 ? 1 : 0; const k = paint.color.clone().lerp(WHITE, .45); wear.uFlk.value.set(k.r, k.g, k.b, FLAKE[view.fin ?? 0] ?? 0); const F = FINISH[view.fin ?? 0]?.[1], l = new Set([paint]); for (const o of hi ?? []) o.traverse(m => m.material?.color === paint.color && l.add(m.material)); for (const m of l) { const d = m.userData.coat ??= [m.roughness, m.metalness, m.clearcoat]; [m.roughness, m.metalness, m.clearcoat] = F ?? d; } },
     // s: 0 aus, 1 links, -1 rechts, 2 Warnblinker; on: gerade hell
     blink(s, on) { ind.forEach((m, i) => m.visible = on && (s === 2 || s === (i ? -1 : 1))); },
     // Bauart wechseln: Hülle und Räder neu bestücken, Gruppen und Lack bleiben
     model(id) {
+      // Das Modell des Lamborghini lädt nach; bis dahin bleibt das bisherige Auto stehen
+      view.want = id; if (id === 'lambo' && !aventadorReady()) { view.ready = loadAventador().then(() => { if (view.want === id) view.model(id); }).catch(e => console.warn('Lamborghini nicht geladen', e)); if (id0) return; id = 'm2'; }
       if (id === id0) return; id0 = view.id = id; for (const o of [...far, ...casts, ...(hi ?? [])]) o.removeFromParent(); shell.clear(); far = []; casts = []; hi = null; near = false;
-      const K = kind(id), sp = carById(id).spec, tail = K.tail(), mats = { ...K.mats, paint, acc, tail }, group = new THREE.Group(); view.pts = K.pts; { const b = BODIES[id], e = b?.exhaust ?? [[9, 0]], [p, q] = [e[0], e[1] ?? e[0]]; wear.uDim.value.set(sp.a, sp.b, b?.Z1 ?? 2.4, b ? 1 : 0); wear.uEx.value.set(p[0], p[1], q[0], q[1]); } shell.add(group); far.push(group); amber(id, K.pts).forEach((g, i) => { ind[i].geometry = g; shell.add(ind[i]); });
+      const K = kind(id), sp = carById(id).spec, tail = K.tail(), mats = { ...K.mats, paint, acc, tail }, group = new THREE.Group(); view.pts = K.pts; { const b = BODIES[id] ?? (id === 'lambo' ? AVENTADOR : null), e = b?.exhaust ?? [[9, 0]], [p, q] = [e[0], e[1] ?? e[0]]; wear.uDim.value.set(sp.a, sp.b, b?.Z1 ?? 2.4, b ? 1 : 0); wear.uNew.value = id === 'lambo' ? 1 : 0; wear.uEx.value.set(p[0], p[1], q[0], q[1]); } shell.add(group); far.push(group); amber(id, K.pts).forEach((g, i) => { ind[i].geometry = g; shell.add(ind[i]); });
       for (const k in K.geo) { const o = new THREE.Mesh(K.geo[k], mats[k]); o.receiveShadow = true; group.add(o); const s = new THREE.Mesh(K.geo[k], shadowM); if (['paint', 'glass', 'bun', 'patty'].includes(k)) { s.castShadow = true; shell.add(s); } } // Schatten kommt immer vom einfachen Modell
-      plate.map?.dispose(); plate.map = plateTex(BODIES[id]?.tag.split(' ')[0] ?? 'BUN', num); plate.needsUpdate = true; const pl = new THREE.Mesh(new THREE.PlaneGeometry(.52, .11), plate); pl.position.set(0, ...K.plate); pl.rotation.y = Math.PI; group.add(pl);
+      plate.map?.dispose(); plate.map = plateTex(BODIES[id]?.tag.split(' ')[0] ?? (id === 'lambo' ? AVENTADOR.tag : 'BUN'), num); plate.needsUpdate = true; const pl = new THREE.Mesh(new THREE.PlaneGeometry(.52, .11), plate); pl.position.set(0, ...K.plate); pl.rotation.y = Math.PI; group.add(pl);
       wheels.forEach((w, i) => { w.st.position.z = i < 2 ? sp.a : -sp.b; const lo = new THREE.Group(), t = new THREE.Mesh(tyreG, tyreM); lo.add(t, new THREE.Mesh(rimG, K.discM ?? discM), new THREE.Mesh(K.rim, K.rimM)); w.sp.add(lo); const s = new THREE.Mesh(tyreG, shadowM); s.castShadow = true; w.sp.add(s); far.push(lo); casts.push(s); });
       view.tailM.length = view.lampM.length = 0; view.tailM.push(tail); if (K.mats.lamp) view.lampM.push(K.mats.lamp);
     },
     // Detailstufe: wird vor jedem Durchgang (Hauptbild, Spiegel, Würfelkarte) gesetzt
-    setNear(on) { if (on === near) return; near = on; if (on && !hi) { const h = BODIES[id0] ? makeHi(view, BODIES[id0], plate) : hiBurger(view, plate); hi = h.list; view.tailM.push(h.tailE); view.coat(); } show(); },
+    setNear(on) { if (on === near) return; near = on; if (on && !hi) { const h = BODIES[id0] ? makeHi(view, BODIES[id0], plate) : id0 === 'lambo' ? hiAventador(view, plate) : hiBurger(view, plate); hi = h.list; view.tailM.push(h.tailE); view.coat(); } show(); },
     get near() { return near; } };
-  view.model(id); view.coat(); return view;
+  view.model(id); view.coat(); view.ready ??= null; return view;
 }
 export function ghostCar() {
   const m = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .28, depthWrite: false }), g = new THREE.Group();

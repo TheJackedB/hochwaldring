@@ -1,7 +1,9 @@
 // Karriere: Geld, Fahrerlevel, Freischaltungen, Upgrades, Aufgaben, Medaillen und Meisterschaft. Reine Rechenlogik ohne Anzeige, geprüft in test/career.mjs.
 import { TRACKS, trackById } from './tracks.js';
 // Preis und nötiges Fahrerlevel je Auto; f = Preisfaktor der Upgrades
-export const SHOP = { m2: { price: 0, level: 1, f: 1 }, burger: { price: 12000, level: 2, f: .8 }, m4: { price: 20000, level: 3, f: 1.15 }, c63: { price: 38000, level: 5, f: 1.35 }, gt3: { price: 60000, level: 7, f: 1.6 } };
+export const SHOP = { m2: { price: 0, level: 1, f: 1 }, burger: { price: 12000, level: 2, f: .8 }, m4: { price: 20000, level: 3, f: 1.15 }, c63: { price: 38000, level: 5, f: 1.35 }, gt3: { price: 60000, level: 7, f: 1.6 }, lambo: { price: 0, level: 1, f: 2, code: 42125 } };
+// Prüfwert eines Geheimcodes, damit er nicht im Klartext dasteht
+const codeSum = t => [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 65521, 7);
 export const UPS = [
   { id: 'motor', name: 'Motor', text: '+5 % Drehmoment je Stufe', cost: 1.2 }, { id: 'reifen', name: 'Reifen', text: '+2,2 % Haftung je Stufe', cost: 1.1 }, { id: 'bremsen', name: 'Bremsen', text: '+7 % Bremskraft je Stufe', cost: .7 },
   { id: 'gewicht', name: 'Leichtbau', text: '−3 % Gewicht je Stufe', cost: 1 }, { id: 'aero', name: 'Aerodynamik', text: '+8 % Abtrieb je Stufe', cost: .9 }, { id: 'nitro', name: 'Lachgas', text: 'Schub auf Knopfdruck, je Stufe länger', cost: .8 },
@@ -49,9 +51,11 @@ export class Career {
   // Anteil bis zum nächsten Level
   get progress() { const n = this.level; return (this.xp - need(n)) / (need(n + 1) - need(n)); }
   has(car) { return this.owned.includes(car); }
-  // Warum ein Auto nicht kaufbar ist: 'owned', 'level', 'money' oder null
-  block(car) { const s = SHOP[car]; return !s || this.has(car) ? 'owned' : this.level < s.level ? 'level' : this.money < s.price ? 'money' : null; }
+  // Warum ein Auto nicht kaufbar ist: 'owned', 'code', 'level', 'money' oder null
+  block(car) { const s = SHOP[car]; return !s || this.has(car) ? 'owned' : s.code ? 'code' : this.level < s.level ? 'level' : this.money < s.price ? 'money' : null; }
   buy(car) { if (this.block(car)) return false; this.money -= SHOP[car].price; this.owned.push(car); this.commit(); return true; }
+  // Geheimcode einlösen: liefert das freigeschaltete Auto oder null
+  redeem(text) { const t = String(text).trim(), car = Object.keys(SHOP).find(c => SHOP[c].code && SHOP[c].code === codeSum(t)); if (!car) return null; if (!this.has(car)) { this.owned.push(car); this.commit(); } return car; }
   lacquer(car, p) { p = cleanLack(p); if (!p || !this.has(car) || this.money < LACK) return false; this.money -= LACK; this.paint[car] = p; this.commit(); return true; }
   upgrade(car, up) { if (!this.has(car) || !UPS.some(u => u.id === up)) return false; const p = upPrice(car, up, this.ups[car][up]); if (p == null || p > this.money) return false; this.money -= p; this.ups[car][up]++; this.commit(); return true; }
   fill() { while (this.tasks.length < 3) { const t = TASKS[this.next++ % TASKS.length]; if (!this.tasks.some(o => o.id === t.id)) this.tasks.push({ id: t.id, v: 0 }); } }
@@ -65,7 +69,7 @@ export class Career {
     if (e.pos === 1) { this.wins++; this.streak++; if (this.streak > 1) out.push([`Serie: ${this.streak} Siege`, round(base * Math.min(.25, .05 * (this.streak - 1)))]); } else this.streak = 0;
     this.run(e, out); const xp = Math.round(30 * e.km * DIFF[e.diff] * (.4 + .6 * POS[e.pos - 1])); return this.book(out, xp, before);
   }
-  book(out, xp, before) { this.xp += xp; const sum = out.reduce((a, l) => a + l[1], 0); this.money += sum; const level = this.level, r = { lines: out, sum, xp, level: level > before ? level : 0, unlocked: Object.keys(SHOP).filter(c => SHOP[c].level > before && SHOP[c].level <= level && !this.has(c)) }; this.commit(); return r; }
+  book(out, xp, before) { this.xp += xp; const sum = out.reduce((a, l) => a + l[1], 0); this.money += sum; const level = this.level, r = { lines: out, sum, xp, level: level > before ? level : 0, unlocked: Object.keys(SHOP).filter(c => !SHOP[c].code && SHOP[c].level > before && SHOP[c].level <= level && !this.has(c)) }; this.commit(); return r; }
   // Verdienst in der offenen Welt: ein Posten, sofort gutgeschrieben
   gain(text, cr, xp = 0) { const before = this.level; return this.book([[text, Math.round(cr)]], Math.round(xp), before); }
   // Zeitfahren: medal 0..3 (Bronze, Silber, Gold); jede Medaille zahlt je Strecke einmal
