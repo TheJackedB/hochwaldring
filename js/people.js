@@ -80,7 +80,8 @@ export class People {
     const near = this.near = this.M.town(me.x, me.z) > .02 || Math.abs(-me.x - 1200) < 1100 && Math.abs(me.z + 2700) < 1100; this.tick++; if (!near) { if (this.any) for (const o of this.items) o.on = false; this.any = false; return; } this.any = true;
     if (this.tick % 15 === 1) this.seat(me); const first = this.first; if (this.tick % 45 === 0) this.first = false;
     for (let n = 0; n < COUNT; n++) {
-      const o = this.items[n]; if (!o.on) { if (first || (this.tick + n) % 20 === 0) this.spawn(o, me, first); continue; } if ((this.tick + n) % 30 === 0 && Math.hypot(o.x - me.x, o.z - me.z) > 165) { o.on = false; continue; }
+      const o = this.items[n]; if (!o.on) { if (first || (this.tick + n) % 20 === 0) this.spawn(o, me, first); continue; } if ((this.tick + n) % 30 === 0 && (Math.hypot(o.x - me.x, o.z - me.z) > 165 || this.wall(o.x, o.z))) { // zu weit weg oder in eine Hauswand geraten
+        o.on = false; continue; }
       let gx = o.tx + o.jx - o.x, gz = o.tz + o.jz - o.z, vx = 0, vz = 0; const left = o.ax ? Math.abs(gx) : Math.abs(gz), run = o.road ? 1.25 : 1; o.pose = 0;
       if (o.look > 0 && o.last === 'go') { o.look -= o.v * dt; if (o.look <= 0) { o.wait = 5 + this.r() * 14; o.stop = true; o.turn = this.r(); } }
       if (o.stop) { o.wait -= dt; if (o.wait <= 0) o.stop = false; else { const out = o.turn < .7 ? 1 : -1, f = o.ax ? [0, o.b * out] : [o.a * out, 0]; o.face = Math.atan2(f[0], f[1]); if (o.turn > .45 && o.turn < .7) o.pose = 2; } }
