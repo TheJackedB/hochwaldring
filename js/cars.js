@@ -15,7 +15,7 @@ export const CARS = [
   car({ id: 'burger', name: 'Burgermobil', short: 'Burger', plus: 'Leicht, stark im Gras und beim Start', minus: 'Dreht oben raus, langsam auf der Geraden', engine: 'Frittenfett-V8',
     spec: { m: 1060, Iz: 1400, a: 1.24, b: 1.2, h: .47, mu: 1.64, cda: 1.3, cla: 3, final: 3.95, brake: 8000, offroad: 1.35, torque: peak(.89, 1) } }),
   car({ id: 'lambo', secret: true, lack: { c: '#0a0a0b', a: '#d9a21b', f: 2 }, name: 'Lamborghini Aventador', short: 'Lamborghini', plus: 'In allem das beste Auto im Spiel', minus: 'Nur mit Geheimcode', engine: 'V12',
-    spec: { m: 1050, Iz: 1420, a: 1.52, b: 1.22, h: .36, mu: 1.83, muRear: 1.2, cda: 1.14, cla: 4.2, aeroFront: .4, redline: 8800, final: 3.05, brake: 12300, bias: .6, offroad: 1.4, torque: peak(1.45, 1.1) } }),
+    spec: { m: 1050, Iz: 1420, a: 1.52, b: 1.22, h: .36, mu: 2.7, muRear: 1.2, cda: .34, cla: 6, aeroFront: .42, redline: 8800, gears: [4.4, 3, 2.25, 1.73, 1.34, 1.03], final: 2.152, brake: 19000, bias: .6, offroad: 1.6, torque: peak(2.7, 1.1) } }),
 ];
 export const carById = id => CARS.find(c => c.id === id) ?? CARS[0];
 // Autos, die Fahrer sehen dürfen: das geheime erst, wenn sie es besitzen
