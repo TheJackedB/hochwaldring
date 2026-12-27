@@ -15,6 +15,8 @@
 - `node test/navi.cjs` prüft Navi, Ideallinie, Ansagen und die Scheinwerfer in der Cockpit-Sicht
 - `node test/world.cjs [fahrt|rennen|wechsel|stadt|werkstatt]` prüft die offene Welt: Navi-Fahrt, Nachladen, Sprünge, Hindernisse, Verkehr, Rennen, Rückkehr, Stadtleben, Werkstätten, Blinker, Sichtweite
 - `node test/fps.cjs` prüft FPS-Anzeige und automatische Anpassung an die Bildrate
+- `?bench=1` in der Adresse startet den Messmodus (js/bench.js): feste Kamerafahrt auf dem Hochwaldring und in der Stadt, ohne automatische Anpassung; `&gfx=0..3` wählt die Stufe, `&ort=hochwald|stadt` nur einen Ort. Zählt nur auf echter Grafikkarte
+- `node test/bench.cjs` prüft, dass der Messmodus durchläuft und bei jedem Lauf dasselbe zeichnet
 - `node test/update.cjs` prüft, dass Besucher mit altem Browser-Cache die neue Version bekommen
 - `node test/load.cjs [andere Fassung]` misst die Ladezeit und prüft, dass Losfahren nicht stockt
 - Nach einem Update von three.js: `node tools/vendor.mjs` (der Browser lädt `vendor/three.min.js`)
@@ -64,4 +66,5 @@ Test: `node test/online.cjs [ordner] [abbruch|strecke|welt]` (Anleitung im Datei
 | `js/navi.js` | Navi: Kurvenerkennung, Karte in Fahrtrichtung, Ideallinie, Sprachansage |
 | `js/rearview.js` | Rückspiegel |
 | `js/speedfx.js` | Radiale Bewegungsunschärfe |
+| `js/bench.js` | Messmodus `?bench=1` |
 | `js/main.js` | Eingabe, Rennablauf, Kamera, HUD; Gegnertempo in `PACE` |
