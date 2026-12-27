@@ -26,7 +26,7 @@ import { makeStreet } from './street.js';
 import { buildOpen } from './open.js';
 import { Roam, EVENTS, PLACES, SITES } from './roam.js';
 import { inSite } from './map.js';
-import { Career, UPS, FULL, LACK, tune, nitroTank, CUP_LAPS } from './career.js';
+import { Career, UPS, FULL, LACK, tune, CUP_LAPS } from './career.js';
 import { Navi, findCorners } from './navi.js';
 import { measure } from './measure.js';
 import * as ui from './garage.js';
@@ -134,7 +134,7 @@ function mates() { if (mode !== 'roam') return; const l = cars.filter(c => c.mat
 function startEvent(ev, o = {}) { if (!OPEN || count > 0) return; if (o.laps) ev = { ...ev, laps: o.laps }; ev = { ...ev, from: o.from ?? null }; if (party()) { if (net.racing) return say('Es läuft gerade ein Rennen', 2.5); if (!net.isHost) say('Rennen wird gestartet', 3); return net.ask({ ev: ev.id, laps: ev.laps, diff: +set.diff }); } roam.save(me.car); roam.target(me.car, null); event = ev; useRoute(roam.race(ev)); $('earn').innerHTML = ''; setup(); world.lights.forEach(l => l.material.color.set(0x220505)); show('drive'); last = performance.now(); }
 function joinEvent(m) { const ev = EVENTS.find(e => e.id === m.ev); if (!ev) return; if (event) event = null; else if (mode === 'roam') roam.save(me.car); roam.target(me.car, null); bm.hidden = true; overlay = false; event = { ...ev, laps: m.laps }; race = m; useRoute(roam.race(event)); $('earn').innerHTML = ''; setup(); world.lights.forEach(l => l.material.color.set(0x220505)); show('drive'); snd.start(); last = performance.now(); }
 function endEvent() { const p = event.from ?? T.at(-(party() ? net.id * 9 : 0)), n = event; event = null; career.world.pos = [p.x, p.z, p.yaw]; setup(); roam.near = null; roam.said = true; return n; }
-function fresh() { me.sig = 0; me.clean = true; me.top = 0; me.boost = false; me.nitMax = race ? 0 : nitroTank(career.ups[set.car].nitro); me.nit = me.nitMax; me.car.power = 1; $('nitro').hidden = !me.nitMax; }
+function fresh() { me.sig = 0; me.clean = true; me.top = 0; }
 // Online: Startaufstellung vom Gastgeber; Platz 0 ist lokal immer das eigene Auto
 function setupOnline() {
   mode = 'race'; laps = race.laps; clock = 0; lit = 0; fx.clear(); steerX = 0; rec = null; msg = ''; overlay = false; let n = 1; active = [];
@@ -200,13 +200,13 @@ function lookAround(dt) {
 }
 function input(dt) {
   if (overlay) { thr = 0; brk = .4; return { throttle: 0, brake: brk, steer: me.car.steer * .98, hold: true }; }
-  const k = (...a) => a.some(c => keys[c]) ? 1 : 0, c = me.car, v = Math.abs(c.u); let st = k('KeyA', 'ArrowLeft') - k('KeyD', 'ArrowRight'), t = k('KeyW', 'ArrowUp'), b = k('KeyS', 'ArrowDown'), hand = k('Space'), nitro = k('ShiftLeft', 'ShiftRight', 'KeyN'), analog = false;
+  const k = (...a) => a.some(c => keys[c]) ? 1 : 0, c = me.car, v = Math.abs(c.u); let st = k('KeyA', 'ArrowLeft') - k('KeyD', 'ArrowRight'), t = k('KeyW', 'ArrowUp'), b = k('KeyS', 'ArrowDown'), hand = k('Space'), analog = false;
   const p = gamepad();
-  if (p) { const x = p.axes[0] ?? 0, B = i => p.buttons[i]?.value ?? 0; if (Math.abs(x) > .08) { st = -Math.sign(x) * ((Math.abs(x) - .08) / .92) ** 1.5; analog = true; } if (B(7) > .03) { t = B(7); thr = t; } if (B(6) > .03) { b = B(6); brk = b; } if (B(0) > .5) hand = 1; if (B(2) > .5) nitro = 1; [[4, 'down'], [5, 'up'], [3, 'cam'], [1, 'reset'], [9, 'pause'], [8, 'map'], [12, 'go'], [13, 'hazard'], [14, 'left'], [15, 'right']].forEach(([i, a]) => { const d = B(i) > .5; if (d && !padPrev[i]) act(a); padPrev[i] = d; }); }
+  if (p) { const x = p.axes[0] ?? 0, B = i => p.buttons[i]?.value ?? 0; if (Math.abs(x) > .08) { st = -Math.sign(x) * ((Math.abs(x) - .08) / .92) ** 1.5; analog = true; } if (B(7) > .03) { t = B(7); thr = t; } if (B(6) > .03) { b = B(6); brk = b; } if (B(0) > .5) hand = 1; [[4, 'down'], [5, 'up'], [3, 'cam'], [1, 'reset'], [9, 'pause'], [8, 'map'], [12, 'go'], [13, 'hazard'], [14, 'left'], [15, 'right']].forEach(([i, a]) => { const d = B(i) > .5; if (d && !padPrev[i]) act(a); padPrev[i] = d; }); }
   const rate = analog ? 9 : st === 0 ? 5.5 : st * steerX < 0 ? 7 : 3.4 - Math.min(1.7, v * .035);
   steerX += clamp(st - steerX, -rate * dt, rate * dt); thr += clamp(t - thr, -9 * dt, 5 * dt); brk += clamp(b - brk, -10 * dt, 6 * dt);
   let steer = steerX * c.steerLimit(v); const beta = c.u > 6 ? Math.atan2(c.v, c.u) : 0; if (c.steerAid && Math.abs(beta) > .035) steer += (beta - Math.sign(beta) * .035) * .75;
-  return { throttle: thr, brake: brk, steer: clamp(steer, -.6, .6), hand, nitro };
+  return { throttle: thr, brake: brk, steer: clamp(steer, -.6, .6), hand };
 }
 // ---------- Simulation
 function tick() {
@@ -222,7 +222,7 @@ function tick() {
     if (c.finish) { inp.throttle = Math.min(inp.throttle, .35); if (c.car.u > 45) inp.brake = .25; }
     c.brake = inp.brake; c.prev = [c.car.x, c.car.z, c.car.yaw, c.car.q.y];
     if (hold) { c.car.rpm += ((1300 + inp.throttle * 4200) - c.car.rpm) * .06; c.car.thr = inp.throttle; c.ai?.waitOnGrid(); continue; }
-    if (c.me) { const k = c.car; c.boost = !!inp.nitro && c.nitMax > 0 && c.nit > (c.boost ? 0 : .2) && inp.throttle > .5 && k.gear > 0; k.power = c.boost ? 1.38 : 1; c.nit = clamp(c.nit + (c.boost ? -DT : DT * c.nitMax / 45), 0, c.nitMax); if (!c.finish) { c.top = Math.max(c.top, k.u * 3.6); if (k.off === 4 && clock > 0) c.clean = false; } }
+    if (c.me) { const k = c.car; if (!c.finish) { c.top = Math.max(c.top, k.u * 3.6); if (k.off === 4 && clock > 0) c.clean = false; } }
     c.car.step(DT, inp); if (c.me) signalTick(c.car);
     if (mode === 'roam') { c.car.q = roam.step(c.car, DT, wx, roam.T, true); roam.play(DT, c.car); if (roam.fresh) { roam.fresh = false; if (roam.T) useRoute(roam.T); } continue; }
     const s = c.car.q.s, q = c.car.q = OPEN ? roam.step(c.car, DT, wx, T, c.me) : applyTrack(c.car, T, DT, wx); let d = q.s - s; if (d < -T.L / 2) d += T.L; else if (d > T.L / 2) d -= T.L; c.prog += d;
@@ -287,7 +287,7 @@ function hud(dt) {
   $('gear').textContent = c.gear < 0 ? 'R' : c.gear; $('kmh').textContent = Math.round(Math.abs(c.u) * 3.6);
   const rpm = c.rpm / c.rl, f = (rpm - 3800) / 3900 * 16, fl = rpm > 7600 && performance.now() % 120 < 60; revs.forEach((r, i) => r.style.background = i < f ? fl ? '#fff' : i < 7 ? '#5fd07f' : i < 12 ? '#f3c417' : '#ff4a3d' : '');
   c.w.forEach((w, i) => { const s = c.speed > 2 ? w.slip : 0; tys[i].style.background = s > 1.6 ? '#ff4a3d' : s > .95 ? '#f3c417' : s > .55 ? '#5fd07f' : '#8b9299'; tys[i].style.transform = `scaleY(${clamp(.55 + w.Fz / 9000, .5, 1.15)})`; });
-  peds[0].style.transform = `scaleX(${c.thr})`; peds[1].style.transform = `scaleX(${c.brk ?? 0})`; if (me.nitMax) peds[2].style.transform = `scaleX(${me.nit / me.nitMax})`;
+  peds[0].style.transform = `scaleX(${c.thr})`; peds[1].style.transform = `scaleX(${c.brk ?? 0})`;
   { const on = !!me.sig && lit4(); if (on !== sigWas) { sigWas = on; if (me.sig || !on) snd.click?.(on); } $('sigl').style.opacity = on && me.sig > 0 ? 1 : .0; $('sigr').style.opacity = on && (me.sig < 0 || me.sig === 2) ? 1 : 0; }
   if ((hudT -= dt) > 0) return; hudT = .06;
   if (free) { $('lapno').textContent = roam.place || 'Hochland'; $('cur').textContent = ui.cr(career.money); $('cur').className = ''; $('delta').hidden = $('board').hidden = true; mc.clearRect(0, 0, 380, 300); if (set.voice && roam.T) navi.voice(c, c.pace, set.vol / 100 * (snd.mix?.voice ?? 1), performance.now()); $('map').hidden = !set.navi; if (set.navi) roam.draw(mc, me, c.pace); return; }
@@ -309,7 +309,7 @@ function goTrack(id) { if (OPEN && id !== WORLD.id && mode === 'roam' && state !
 // Wertetabelle: gemessen mit der Fahrphysik (tools/carstats.mjs). Der Balken vergleicht mit den anderen Autos, voll ist der Bestwert
 const de = (v, n) => v.toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n }), ROWS = [['Beschleunigung 0–100', 't100', 's', 1, -1], ['Durchzug 0–200', 't200', 's', 1, -1], ['Topspeed', 'vmax', 'km/h', 0, 1], ['Bremsweg 200–0', 'brake', 'm', 0, -1], ['Handling, Einlenken', 'turn', 's', 2, -1], ['Kurvenhalt 100 km/h', 'g100', 'g', 2, 1], ['Kurvenhalt 200 km/h', 'g200', 'g', 2, 1], ['Halt im Gras', 'off', '%', 0, 1], ['Leistung', 'ps', 'PS', 0, 1], ['Drehmoment', 'nm', 'Nm', 0, 1], ['Gewicht', 'kg', 'kg', 0, -1]];
 const stat = (id, k) => k === 'off' ? carById(id).spec.offroad * 100 : STATS[id][k];
-const tuned = {}, upStats = id => { const u = career.ups[id]; if (!UPS.some(o => o.id !== 'nitro' && u[o.id])) return null; return tuned[id + UPS.map(o => u[o.id]).join('')] ??= measure(tune(carById(id).spec, u)); };
+const tuned = {}, upStats = id => { const u = career.ups[id]; if (!UPS.some(o => u[o.id])) return null; return tuned[id + UPS.map(o => u[o.id]).join('')] ??= measure(tune(carById(id).spec, u)); };
 function showCar(id) {
   const c = carById(id); $('carname').textContent = c.name; $('carinfo').textContent = `${c.engine}, Rennversion`; $('carcredit').hidden = id !== 'lambo'; $('carplus').textContent = c.plus; $('carminus').textContent = c.minus;
   $('carstats').innerHTML = statRows(id);
@@ -329,7 +329,7 @@ function status() {
 }
 $('buy').onclick = e => { if (e.target.id !== 'buycar' || !career.buy(view)) return; snd.start(); snd.pop?.(.6); sync(); $('start').focus(); };
 // Geheimcode in der Garage
-function redeem() { const id = career.redeem($('code').value); $('codemsg').textContent = id ? `${carById(id).name} freigeschaltet!` : 'Dieser Code stimmt nicht.'; if (!id) return $('code').select(); $('code').value = ''; $('k-' + id).checked = true; sync(); snd.start(); snd.pop?.(1); $('start').focus(); }
+function redeem() { const old = career.money, id = career.redeem($('code').value); $('codemsg').textContent = id ? `${carById(id).name} freigeschaltet!${career.money > old ? ' Dazu gibt es 1.000.000 CR.' : ''}` : 'Dieser Code stimmt nicht.'; if (!id) return $('code').select(); $('code').value = ''; $('k-' + id).checked = true; sync(); snd.start(); snd.pop?.(1); $('start').focus(); }
 $('codego').onclick = redeem; $('code').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); redeem(); } }); for (const n of ['input', 'change']) $('code').addEventListener(n, e => e.stopPropagation());
 $('ups').onclick = e => { const u = e.target.dataset?.up; if (!u || !career.upgrade(view, u)) return; showCar(view); setCar(me, view); status(); $('ups').querySelector(`[data-up=${u}]`)?.focus(); };
 $('cupopt').onclick = e => { if (e.target.id !== 'cupstop') return; career.cup = null; career.commit(); sync(); };

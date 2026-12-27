@@ -11,7 +11,7 @@
 - `node test/audio.cjs [ordner]` misst Pegel und Übersteuerung je Wetter und legt auf Wunsch WAV-Dateien ab
 - `node test/ultra.cjs` prüft die Grafikstufe „Ultra“: Texturen, Shader, Wechsel der Stufen
 - `node test/cars.cjs` prüft Autoauswahl, Wertetabelle, Flammen und Knalle
-- `node test/career.cjs [ordner]` prüft Streckenwechsel, Verdienst, Kauf, Upgrades, Lachgas und Meisterschaft im Browser
+- `node test/career.cjs [ordner]` prüft Streckenwechsel, Verdienst, Kauf, Upgrades und Meisterschaft im Browser
 - `node test/navi.cjs` prüft Navi, Ideallinie, Ansagen und die Scheinwerfer in der Cockpit-Sicht
 - `node test/world.cjs [fahrt|rennen|wechsel|stadt|werkstatt]` prüft die offene Welt: Navi-Fahrt, Nachladen, Sprünge, Hindernisse, Verkehr, Rennen, Rückkehr, Stadtleben, Werkstätten, Blinker, Sichtweite
 - `node test/fps.cjs` prüft FPS-Anzeige und automatische Anpassung an die Bildrate

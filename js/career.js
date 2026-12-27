@@ -6,7 +6,7 @@ export const SHOP = { m2: { price: 0, level: 1, f: 1 }, burger: { price: 12000, 
 const codeSum = t => [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 65521, 7);
 export const UPS = [
   { id: 'motor', name: 'Motor', text: '+5 % Drehmoment je Stufe', cost: 1.2 }, { id: 'reifen', name: 'Reifen', text: '+2,2 % Haftung je Stufe', cost: 1.1 }, { id: 'bremsen', name: 'Bremsen', text: '+7 % Bremskraft je Stufe', cost: .7 },
-  { id: 'gewicht', name: 'Leichtbau', text: '−3 % Gewicht je Stufe', cost: 1 }, { id: 'aero', name: 'Aerodynamik', text: '+8 % Abtrieb je Stufe', cost: .9 }, { id: 'nitro', name: 'Lachgas', text: 'Schub auf Knopfdruck, je Stufe länger', cost: .8 },
+  { id: 'gewicht', name: 'Leichtbau', text: '−3 % Gewicht je Stufe', cost: 1 }, { id: 'aero', name: 'Aerodynamik', text: '+8 % Abtrieb je Stufe', cost: .9 },
 ];
 const STAGE = [1500, 3500, 7500], round = v => Math.round(v / 50) * 50, int = (v, a, b) => Math.min(b, Math.max(a, Math.floor(+v) || 0));
 export const upPrice = (car, up, lv) => lv > 2 ? null : round(STAGE[lv] * SHOP[car].f * UPS.find(u => u.id === up).cost);
@@ -18,7 +18,10 @@ export function tune(spec, u) {
 // Eigener Lack: { c, a, f } = Farbe, Zweitfarbe, Oberfläche; sonst null
 export const LACK = 500, cleanLack = p => p && [p.c, p.a].every(v => /^#[0-9a-f]{6}$/i.test(v)) ? { c: p.c, a: p.a, f: int(p.f, 0, 3) } : null;
 export const FULL = { motor: 3, reifen: 3, bremsen: 3, gewicht: 3, aero: 3 };
-export const nitroTank = lv => [0, 3, 5, 7][lv ?? 0]; // Sekunden Schub, lädt langsam nach
+// Das Lachgas gibt es nicht mehr: Bezahltes aus alten Spielständen kommt zurück
+const refund = ups => Object.keys(SHOP).reduce((s, c) => s + STAGE.slice(0, int(ups?.[c]?.nitro, 0, 3)).reduce((a, p) => a + round(p * SHOP[c].f * .8), 0), 0);
+// Mit dem Geheimauto füllt sich das Konto einmalig auf diesen Betrag
+export const JACKPOT = 1e6;
 export const levelAt = xp => { let n = 1; while (xp >= need(n + 1)) n++; return n; }, need = n => 250 * n * (n - 1); // Erfahrung bis Level n
 const DIFF = [.75, 1, 1.4, 2], POS = [1, .65, .45, .3, .2, .12], WX = { dry: 1, rain: 1.15, snow: 1.25 };
 export const POINTS = [25, 18, 15, 12, 10, 8], CUP_PRIZE = [15000, 8000, 4000], CUP_LAPS = 2;
@@ -35,8 +38,9 @@ const taskById = id => TASKS.find(t => t.id === id);
 
 export class Career {
   constructor(data, save = () => { }) {
-    const d = data && typeof data === 'object' ? data : {}; this.save = save; this.money = int(d.money ?? 3000, 0, 1e9); this.xp = int(d.xp, 0, 1e9); this.streak = int(d.streak, 0, 999); this.wins = int(d.wins, 0, 1e6); this.races = int(d.races, 0, 1e6); this.cups = int(d.cups, 0, 1e6); this.next = int(d.next, 0, 1e6);
+    const d = data && typeof data === 'object' ? data : {}; this.save = save; this.money = int(d.money ?? 3000, 0, 1e9) + refund(d.ups); this.xp = int(d.xp, 0, 1e9); this.streak = int(d.streak, 0, 999); this.wins = int(d.wins, 0, 1e6); this.races = int(d.races, 0, 1e6); this.cups = int(d.cups, 0, 1e6); this.next = int(d.next, 0, 1e6);
     this.owned = ['m2', ...Object.keys(SHOP).filter(c => c !== 'm2' && Array.isArray(d.owned) && d.owned.includes(c))];
+    this.rich = !!d.rich; this.jackpot();
     this.ups = Object.fromEntries(Object.keys(SHOP).map(c => [c, Object.fromEntries(UPS.map(u => [u.id, int(d.ups?.[c]?.[u.id], 0, 3)]))]));
     this.paint = Object.fromEntries(Object.keys(SHOP).map(c => [c, cleanLack(d.paint?.[c])]).filter(e => e[1]));
     this.medals = Object.fromEntries(TRACKS.map(t => [t.id, int(d.medals?.[t.id], 0, 3)]));
@@ -45,7 +49,7 @@ export class Career {
     this.tasks = (Array.isArray(d.tasks) ? d.tasks : []).filter(t => t && taskById(t.id)).slice(0, 3).map(t => ({ id: t.id, v: Math.max(0, +t.v || 0) })); this.fill();
     const c = d.cup; this.cup = c && Array.isArray(c.points) && c.points.length === 6 ? { round: int(c.round, 0, 3), diff: int(c.diff, 0, 3), points: c.points.map(p => int(p, 0, 999)), wx: TRACKS.map((t, i) => t.weather.includes(c.wx?.[i]) ? c.wx[i] : 'dry') } : null;
   }
-  data() { const { money, xp, streak, wins, races, cups, next, owned, ups, paint, medals, tasks, cup, world } = this; return { money, xp, streak, wins, races, cups, next, owned, ups, paint, medals, tasks, cup, world }; }
+  data() { const { money, xp, streak, wins, races, cups, next, owned, ups, paint, medals, tasks, cup, world, rich } = this; return { money, xp, streak, wins, races, cups, next, owned, ups, paint, medals, tasks, cup, world, rich }; }
   commit() { this.save(this.data()); }
   get level() { return levelAt(this.xp); }
   // Anteil bis zum nächsten Level
@@ -54,8 +58,9 @@ export class Career {
   // Warum ein Auto nicht kaufbar ist: 'owned', 'code', 'level', 'money' oder null
   block(car) { const s = SHOP[car]; return !s || this.has(car) ? 'owned' : s.code ? 'code' : this.level < s.level ? 'level' : this.money < s.price ? 'money' : null; }
   buy(car) { if (this.block(car)) return false; this.money -= SHOP[car].price; this.owned.push(car); this.commit(); return true; }
+  jackpot() { if (this.rich || !this.owned.some(c => SHOP[c].code)) return; this.rich = true; this.money = Math.max(this.money, JACKPOT); }
   // Geheimcode einlösen: liefert das freigeschaltete Auto oder null
-  redeem(text) { const t = String(text).trim(), car = Object.keys(SHOP).find(c => SHOP[c].code && SHOP[c].code === codeSum(t)); if (!car) return null; if (!this.has(car)) { this.owned.push(car); this.commit(); } return car; }
+  redeem(text) { const t = String(text).trim(), car = Object.keys(SHOP).find(c => SHOP[c].code && SHOP[c].code === codeSum(t)); if (!car) return null; if (!this.has(car)) { this.owned.push(car); this.jackpot(); this.commit(); } return car; }
   lacquer(car, p) { p = cleanLack(p); if (!p || !this.has(car) || this.money < LACK) return false; this.money -= LACK; this.paint[car] = p; this.commit(); return true; }
   upgrade(car, up) { if (!this.has(car) || !UPS.some(u => u.id === up)) return false; const p = upPrice(car, up, this.ups[car][up]); if (p == null || p > this.money) return false; this.money -= p; this.ups[car][up]++; this.commit(); return true; }
   fill() { while (this.tasks.length < 3) { const t = TASKS[this.next++ % TASKS.length]; if (!this.tasks.some(o => o.id === t.id)) this.tasks.push({ id: t.id, v: 0 }); } }

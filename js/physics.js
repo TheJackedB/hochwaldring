@@ -23,7 +23,7 @@ const RPM = 60 / (2 * Math.PI);
 
 export class Car {
   constructor(opts = {}) {
-    this.abs = true; this.tc = true; this.esp = true; this.espOn = 0; this.auto = true; this.steerAid = true; this.power = 1; this.grip = 1; this.spec = SPEC;
+    this.abs = true; this.tc = true; this.esp = true; this.espOn = 0; this.auto = true; this.steerAid = true; this.grip = 1; this.spec = SPEC;
     Object.assign(this, opts);
     this.B = Math.tan(Math.PI / 2 / this.spec.C);
     this.w = [0, 1, 2, 3].map(i => ({
@@ -77,8 +77,8 @@ export class Car {
     this.thr = throttle; this.brk = brake;
     const h = dt / n;
     for (let i = 0; i < n; i++) this.sub(h, throttle, brake, inp.steer, inp.hand);
-    // Aufbau: Feder-Dämpfer für Wanken und Nicken
-    this.rollV += ((this.ay * 0.0034 - this.roll) * 160 - this.rollV * 15) * dt; this.roll += this.rollV * dt;
+    // Aufbau: Feder-Dämpfer für Wanken (rund 1 Grad in schnellen Kurven, wie bei straffem Fahrwerk) und Nicken
+    this.rollV += ((this.ay * 0.0014 - this.roll) * 160 - this.rollV * 20) * dt; this.roll += this.rollV * dt;
     this.pitchV += ((-this.ax * 0.0026 - this.pitch) * 160 - this.pitchV * 15) * dt; this.pitch += this.pitchV * dt;
   }
   sub(dt, throttle, brake, steer, hand) {
@@ -101,7 +101,7 @@ export class Car {
     let cut = 1;
     if (this.tc) cut = clamp(1 - (Math.max(W[2].k, W[3].k) * Math.sign(this.gear) - 0.075) * 10, 0, 1) * clamp(1 - (Math.max(Math.abs(W[2].al), Math.abs(W[3].al)) - 0.13) * 4, 0.25, 1);
     const erpm = slipClutch ? launch : rpmW;
-    let Te = throttle * cut * engineTorque(Math.max(erpm, 0), S.torque) * this.power;
+    let Te = throttle * cut * engineTorque(Math.max(erpm, 0), S.torque);
     if (!slipClutch) Te -= (1 - throttle) * (35 + 0.009 * Math.max(rpmW, 0));
     if (this.shiftT > 0) Te = 0;
     const lock = clamp((W[2].om - W[3].om) * 90, -650, 650);
