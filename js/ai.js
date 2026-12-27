@@ -40,7 +40,8 @@ export class Driver {
     const edge = 1 - 0.012 * Math.min(4, Math.abs(q.lat - T.line[q.i]));
     const vt = Math.min(Math.min(at(v * 0.06), at(v * 0.18)) * this.pace * edge * (1 + 0.008 * Math.sin(this.t * 0.23 + this.seed)), cap), d = vt - v;
     let throttle = clamp(d * 0.7 + 0.35, 0, 1), brake = clamp(-d * 0.28 - 0.08, 0, 1);
-    if (car.off >= 3) { throttle = Math.min(throttle, 0.6); }
+    // Im Gras vom Gas und sanft zurück: dort trägt der Reifen kaum
+    if (car.off >= 2) { throttle = Math.min(throttle, v > 24 ? 0 : 0.35); brake = Math.min(brake, 0.25); }
     // Festgefahren?
     this.stuck = car.speed < 2.5 ? this.stuck + dt : 0;
     return { throttle, brake, steer: this.st, hold: true };

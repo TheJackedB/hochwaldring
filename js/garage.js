@@ -21,7 +21,7 @@ export function upBox(c, id) {
 export const purse = c => `<span><b>Level ${c.level}</b><i class="bar"><i style="width:${Math.round(c.progress * 100)}%"></i></i></span><b>${cr(c.money)}</b>`;
 const wxName = t => WEATHER[t].name;
 export function cupBox(c, names, diffs) {
-  const k = c.cup; if (!k) return `<p>Vier Rennen über je ${CUP_LAPS} Runden, eins auf jeder Strecke. Punkte: ${POINTS.join(', ')}. Der Sieger bekommt je nach Gegnern bis zu ${cr(30000)} extra.</p>`;
+  const k = c.cup; if (!k) return `<p>${TRACKS.length} Rennen über je ${CUP_LAPS} Runden, eins auf jeder Strecke. Punkte: ${POINTS.join(', ')}. Der Sieger bekommt je nach Gegnern bis zu ${cr(30000)} extra.</p>`;
   return `<p>Rennen ${k.round + 1} von ${TRACKS.length}: <b>${TRACKS[k.round].name}</b>, ${wxName(k.wx[k.round])}. Gegner: ${diffs[k.diff]}.</p>${standings(k.points.map((p, i) => [i, p]).sort((a, b) => b[1] - a[1] || a[0] - b[0]), names)}<button type="button" class="alt" id="cupstop">Meisterschaft abbrechen</button>`;
 }
 export const standings = (t, names) => `<table class="cup"><tr><th></th><th>Fahrer</th><th>Punkte</th></tr>${t.map(([n, p], i) => `<tr class="${n ? '' : 'me'}"><td>${i + 1}</td><td>${names[n]}</td><td>${p}</td></tr>`).join('')}</table>`;

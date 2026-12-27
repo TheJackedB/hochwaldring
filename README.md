@@ -33,7 +33,7 @@ Test: `node test/online.cjs [ordner] [abbruch|strecke|welt]` (Anleitung im Datei
 | Datei | Inhalt |
 |---|---|
 | `js/physics.js` | Fahrzeugdaten (`SPEC`), Reifen, Antrieb, Kollisionen |
-| `js/tracks.js` | Die vier Strecken: Verlauf, Höhen, Landschaft, Sonnenstand. Ein Wechsel lädt die Seite neu |
+| `js/tracks.js` | Die fünf Strecken: Verlauf, Höhen, Landschaft, Sonnenstand. Ein Wechsel lädt die Seite neu |
 | `js/map.js` | Offene Welt „Hochland“: Straßennetz, Gelände, Häuser, Wald, Wegsuche (läuft auch ohne Browser) |
 | `js/open.js` | Zeichnet die offene Welt stückweise rund ums Auto (`stream`) |
 | `js/shops.js` | Racing-Center, Tuner und Lackierwerkstatt in Neustadt (Orte in `SITES`, `js/map.js`; Menüs in `js/main.js`) |

@@ -1,4 +1,5 @@
 // Freie Fahrt in der offenen Welt: Bodenkontakt im Gelände, Sprünge, Hindernisse, Herausforderungen, Karte mit Ziel.
+import { offMu } from './physics.js';
 import * as THREE from '../vendor/three.module.js';
 import { LAKE, EVENTS, PLACES, SITES, CITY, SIZE } from './map.js';
 import { buildShops } from './shops.js';
@@ -53,7 +54,7 @@ export class Roam {
     let off = 0; const town = M.town(k.x, k.z) > .5, fl = rd ? sy * rd.tz - cy * rd.tx : 0, ll = rd ? cy * rd.tz + sy * rd.tx : 0, deep = Math.max(0, LAKE.y - .15 - h);
     for (const w of k.w) {
       const lat = rd ? rd.lat + w.x * fl + w.y * ll : 1e3, d = Math.abs(lat) - (rd?.e.half ?? 0); w.water = 0; w.surf = d < 0 ? 0 : d < 1.1 || town || k.ramp ? 1 : 2; if (k.air) { w.surf = 0; w.mu = 1; w.drag = 0; continue; }
-      if (w.surf === 2) { w.mu = .66 * k.spec.offroad; w.drag = .055 / k.spec.offroad; off++; if (wx.type === 'snow') w.mu = .85; } else { w.mu = w.surf ? .95 : 1; w.drag = .012; if (wx.level && rd && !w.surf) { const p = this.world.puddle(rd.s, lat / rd.e.half, wx.level), v = Math.abs(k.u); w.water = p; w.mu *= 1 - .42 * p * clamp((v - 12) / 33, 0, 1); w.drag += p * Math.min(.05, v * .0012); } if (wx.type === 'snow') { w.drag += .012; w.mu *= .97; } } if (deep) { w.drag += .1 + deep * .35; w.water = 1; }
+      if (w.surf === 2) { w.mu = offMu(k.spec, wx.type === 'snow'); w.drag = .075 / k.spec.offroad; off++; } else { w.mu = w.surf ? .95 : 1; w.drag = .012; if (wx.level && rd && !w.surf) { const p = this.world.puddle(rd.s, lat / rd.e.half, wx.level), v = Math.abs(k.u); w.water = p; w.mu *= 1 - .42 * p * clamp((v - 12) / 33, 0, 1); w.drag += p * Math.min(.05, v * .0012); } if (wx.type === 'snow') { w.drag += .012; w.mu *= .97; } } if (deep) { w.drag += .1 + deep * .35; w.water = 1; }
     }
     k.off = off; k.hit *= .9; k.deep = deep; if (!k.air && rd?.e.rail) this.rail(k, rd, fl, ll, sy, cy); if (!k.air || k.Y - h < 3) this.bump(k, sy, cy, mine);
     const q = { i: 0, s: rd?.s ?? 0, lat: rd?.lat ?? 0, tx: rd?.tx ?? sy, tz: rd?.tz ?? cy }; if (T) { const p = k.q?.T === T ? k.q : null; Object.assign(q, T.query(k.x, k.z, p)); q.T = T; } q.nx = q.tz; q.nz = -q.tx; q.y = y; q.grade = 0; q.wallL = q.wallR = 1e6; return q;

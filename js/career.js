@@ -47,7 +47,7 @@ export class Career {
     // Offene Welt: Sterne je Blitzer und Schanze, gefundene Tafeln und Orte, beste Plätze, letzter Standort
     const w = d.world ?? {}, map = (o, hi) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).slice(0, 99).map(([k, v]) => [k, int(v, 0, hi)])), ids = a => [...new Set(Array.isArray(a) ? a.filter(v => typeof v === 'string' || Number.isInteger(v)) : [])].slice(0, 99); this.world = { cams: map(w.cams, 3), jumps: map(w.jumps, 3), boards: ids(w.boards), places: ids(w.places), races: map(w.races, 6), pos: Array.isArray(w.pos) && w.pos.length === 3 && w.pos.every(Number.isFinite) ? w.pos : null };
     this.tasks = (Array.isArray(d.tasks) ? d.tasks : []).filter(t => t && taskById(t.id)).slice(0, 3).map(t => ({ id: t.id, v: Math.max(0, +t.v || 0) })); this.fill();
-    const c = d.cup; this.cup = c && Array.isArray(c.points) && c.points.length === 6 ? { round: int(c.round, 0, 3), diff: int(c.diff, 0, 3), points: c.points.map(p => int(p, 0, 999)), wx: TRACKS.map((t, i) => t.weather.includes(c.wx?.[i]) ? c.wx[i] : 'dry') } : null;
+    const c = d.cup; this.cup = c && Array.isArray(c.points) && c.points.length === 6 ? { round: int(c.round, 0, TRACKS.length - 1), diff: int(c.diff, 0, 3), points: c.points.map(p => int(p, 0, 999)), wx: TRACKS.map((t, i) => t.weather.includes(c.wx?.[i]) ? c.wx[i] : 'dry') } : null;
   }
   data() { const { money, xp, streak, wins, races, cups, next, owned, ups, paint, medals, tasks, cup, world, rich } = this; return { money, xp, streak, wins, races, cups, next, owned, ups, paint, medals, tasks, cup, world, rich }; }
   commit() { this.save(this.data()); }
