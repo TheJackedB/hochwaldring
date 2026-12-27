@@ -78,8 +78,8 @@ export class Car {
     const h = dt / n;
     for (let i = 0; i < n; i++) this.sub(h, throttle, brake, inp.steer, inp.hand);
     // Aufbau: Feder-Dämpfer für Wanken (rund 1 Grad in schnellen Kurven, wie bei straffem Fahrwerk) und Nicken
-    this.rollV += ((this.ay * 0.0014 - this.roll) * 160 - this.rollV * 20) * dt; this.roll += this.rollV * dt;
-    this.pitchV += ((-this.ax * 0.0026 - this.pitch) * 160 - this.pitchV * 15) * dt; this.pitch += this.pitchV * dt;
+    this.rollV += ((clamp(this.ay, -16, 16) * 0.0014 - this.roll) * 160 - this.rollV * 20) * dt; this.roll += this.rollV * dt;
+    this.pitchV += ((-clamp(this.ax, -16, 16) * 0.0026 - this.pitch) * 160 - this.pitchV * 15) * dt; this.pitch += this.pitchV * dt;
   }
   sub(dt, throttle, brake, steer, hand) {
     const S = this.spec, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), L = S.a + S.b;
