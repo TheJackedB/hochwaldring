@@ -158,7 +158,7 @@ function remoteTick(c) {
   k.x += k.vx * DT; k.z += k.vz * DT; k.yaw += k.r * DT; const far = Math.hypot(tx - k.x, tz - k.z) > 9, f = far ? 1 : .09;
   k.x += (tx - k.x) * f; k.z += (tz - k.z) * f; k.yaw += Math.atan2(Math.sin(yaw - k.yaw), Math.cos(yaw - k.yaw)) * f; if (far) { c.prev = null; c.marks = [0, 0, 0, 0]; }
   k.steer += (a[8] - k.steer) * .1; k.rpm += (a[9] - k.rpm) * .1; k.thr = a[10]; c.brake = a[11]; k.roll += (a[12] - k.roll) * .1; k.pitch += (a[13] - k.pitch) * .1; k.w[2].slip = a[18]; k.w[3].slip = a[19];
-  if (OPEN) return ground(c, a, far); const q = k.q = T.query(k.x, k.z, far ? null : k.q), sy = Math.sin(k.yaw), cy = Math.cos(k.yaw); k.gradF = (sy * q.tx + cy * q.tz) * q.grade; k.gradL = (cy * q.tx - sy * q.tz) * q.grade; k.hit *= .9;
+  if (OPEN) return ground(c, a, far); const q = k.q = T.query(k.x, k.z, far ? null : k.q), sy = Math.sin(k.yaw), cy = Math.cos(k.yaw); { const cr = q.cross ?? 0; k.gradF = (sy * q.tx + cy * q.tz) * q.grade + (sy * q.tz - cy * q.tx) * cr; k.gradL = (cy * q.tx - sy * q.tz) * q.grade + (cy * q.tz + sy * q.tx) * cr; } k.hit *= .9;
   for (const w of k.w) { w.rot += k.u / k.spec.R * DT; w.surf = Math.abs(q.lat) > T.half + 1 ? 2 : 0; }
 }
 // In der offenen Welt: Boden unter dem fremden Auto; die gesendete Höhe zählt auf Schanzen und im Sprung

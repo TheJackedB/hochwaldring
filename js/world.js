@@ -24,7 +24,7 @@ export function lake() {
 }
 export function buildWorld(scene, renderer, T, fine = true) {
   const { N, half } = T, R = rng(11); ROAD.L = T.L;
-  const P = (i, lat, dy = 0) => [T.x[i] + T.tz[i] * lat, T.y[i] + dy, T.z[i] - T.tx[i] * lat];
+  const P = (i, lat, dy = 0) => [T.x[i] + T.tz[i] * lat, T.y[i] + (T.rise?.(i, lat) ?? 0) + dy, T.z[i] - T.tx[i] * lat];
   const surfaces = makeSurfaces(renderer, fine ? 1024 : 512); U.uA.value = surfaces.A; U.uB.value = surfaces.B; // noch leer, main.js ruft surfaces.draw()
 
   // Bänder entlang der Strecke
@@ -48,7 +48,7 @@ export function buildWorld(scene, renderer, T, fine = true) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, patch(S({ vertexColors: true, roughness: .6 }), 'ground')); m.receiveShadow = true; m.layers.set(1); scene.add(m); }; kerb(1); kerb(-1);
   const vm = patch(S({ vertexColors: true }), 'ground');
   for (const [s, W] of [[1, T.wallL], [-1, T.wallR]]) {
-    ribbon([i => [s * half, -.02], i => [s * (half + W[i]) / 2, -.03], i => [s * (W[i] + .6), 0], i => [s * (W[i] + .7), -3]], i => { const mow = theme !== 'wald' ? 1 : Math.floor(i / 5) % 2 ? 1.12 : .94; return [mow, mow, mow]; }, vm);
+    ribbon([i => [s * half, -.02], i => [s * (half + W[i]) / 2, -.03], i => [s * (W[i] + .6), 0], i => [s * (W[i] + .7), -3 - (T.rise?.(i, s * (W[i] + .7)) ?? 0)]], i => { const mow = theme !== 'wald' ? 1 : Math.floor(i / 5) % 2 ? 1.12 : .94; return [mow, mow, mow]; }, vm);
     // Leitplanke: gewelltes Blechprofil, Oberfläche aus js/pbr.js
     const prof = [[0, .28], [.02, .31], [.07, .36], [.075, .43], [.07, .5], [.02, .55], [0, .6], [.02, .65], [.07, .7], [.075, .78], [.07, .86], [.02, .91], [0, .94], [-.04, .945], [-.12, .94]], rail = ribbon(prof.map(([o, y]) => i => [s * (W[i] + .1 - o), y]), i => Math.floor(i / 12) % 8 === 0 ? [.6, .02, .015] : [1, 1, 1], S({ vertexColors: true })), n = rail.geometry.attributes.position.count;
     rail.geometry.setAttribute('ml', new THREE.Float32BufferAttribute(Float32Array.from({ length: n }, (_, k) => Math.floor(Math.floor(k / prof.length) / 12) % 8 === 0 ? 27 : MET), 1)); patch(rail.material, 'parts'); rail.layers.set(0); rail.castShadow = true;
@@ -127,7 +127,7 @@ export function buildWorld(scene, renderer, T, fine = true) {
   for (let i = 100; i < N - 80; i += 7) for (const s of [1, -1]) marker(on(i, s * (half + 2.1)));
   if (NIGHT) city(scene, T, land, (i, lat, s) => lamp(on(i, lat), s)); else for (let i = 110; i < N - 110; i += 26) { const s = Math.floor(i / 260) % 2 ? 1 : -1, w = (s > 0 ? T.wallL : T.wallR)[i]; lamp(on(i, s * (w + 1)), -s); }
   T.bridges = []; const bm = [0, 1, 2].map(j => ads[j].clone());
-  for (let g = 1; g <= 6; g++) { let i = Math.round(N * g / 7), b = i; for (let j = -60; j < 60; j++) if (Math.abs(T.k[mod(i + j, N)]) < Math.abs(T.k[mod(b, N)])) b = mod(i + j, N); const wl = T.wallL[b] + 1.6, wr = T.wallR[b] + 1.6, q = on(b, 0); bridge(q, wl, wr, g % 2 ? 0xb8251e : 0xe8e8e4); q(box(12.3, 1.75, .08), at(0, 7.1, -1.56), 0x2b2f34);
+  for (let g = 1; g <= 6; g++) { let i = Math.round(N * g / 7), b = i; for (let j = -60; j < 60; j++) if (Math.abs(T.k[mod(i + j, N)]) < Math.abs(T.k[mod(b, N)])) b = mod(i + j, N); if (T.bank?.[b] > .01) continue; const wl = T.wallL[b] + 1.6, wr = T.wallR[b] + 1.6, q = on(b, 0); bridge(q, wl, wr, g % 2 ? 0xb8251e : 0xe8e8e4); q(box(12.3, 1.75, .08), at(0, 7.1, -1.56), 0x2b2f34);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(12, 1.5), bm[g % 3]), p = P(b, 0, 7.1); m.position.set(p[0] - T.tx[b] * 1.62, p[1], p[2] - T.tz[b] * 1.62); m.rotation.y = Math.atan2(-T.tx[b], -T.tz[b]); scene.add(m); T.bridges.push(b); }
 
   // Start/Ziel: Brücke, Boxengebäude rechts, Tribüne links

@@ -27,7 +27,7 @@ const LAMBO = CARS.find(c => c.id === 'lambo'), BLACK = LAMBO.spec;
 export const VARIANTS = {
   gelb: { name: 'Gelb', text: 'Wie das echte Auto', plus: 'Fährt ungefähr wie das Original', lack: { c: '#f5c400', a: '#141414', f: 1 }, spec: { ...SPEC, id: 'lambo', m: 1575, Iz: 2300, a: 1.52, b: 1.22, h: .4, mu: 1.7, cda: .83, cla: 2.8, redline: BLACK.redline, gears: BLACK.gears, final: 2.82, brake: 11800, torque: peak(1.15, 1.1) } },
   schwarz: { name: 'Schwarz', text: '500 km/h', lack: LAMBO.lack, spec: BLACK },
-  chrom: { name: 'Chrom', text: '1000 km/h, Monstergrip', lack: { c: '#e4e8ee', a: '#17181b', f: 3 }, spec: { ...BLACK, mu: 4.5, cda: .07, cla: 8, loadSens: .004, final: 1.065, brake: 45000, steerAy: 90, torque: peak(6.5, 1.1) } },
+  chrom: { name: 'Chrom', text: '1000 km/h, Monstergrip', lack: { c: '#e4e8ee', a: '#17181b', f: 3 }, spec: { ...BLACK, mu: 6.5, cda: .07, cla: 8, loadSens: .004, final: 1.085, brake: 60000, steerAy: 90, torque: peak(15, 1.1) } },
 };
 export const cleanVariant = v => Object.hasOwn(VARIANTS, v) ? v : 'schwarz';
 export function setVariant(v) { v = cleanVariant(v); LAMBO.variant = v; LAMBO.lack = VARIANTS[v].lack; LAMBO.spec = VARIANTS[v].spec; }

@@ -20,7 +20,7 @@ export function buildTrack(id = TRACK.id) {
   const N = pts.length, x = new Float64Array(N), z = new Float64Array(N);
   pts.forEach((p, i) => { x[i] = p[0]; z[i] = p[1]; });
   let L = 0; for (let i = 0; i < N; i++) L += Math.hypot(x[(i + 1) % N] - x[i], z[(i + 1) % N] - z[i]);
-  const ds = L / N, half = 6.5;
+  const ds = L / N, half = def.half ?? 6.5;
   const tx = new Float64Array(N), tz = new Float64Array(N), y = new Float64Array(N), k = new Float64Array(N);
   for (let i = 0; i < N; i++) {
     const a = mod(i - 1, N), b = (i + 1) % N, dx = x[b] - x[a], dz = z[b] - z[a], l = Math.hypot(dx, dz);
@@ -29,15 +29,21 @@ export function buildTrack(id = TRACK.id) {
     y[i] = def.y(p);
   }
   for (let i = 0; i < N; i++) { const a = mod(i - 3, N), b = (i + 3) % N; k[i] = Math.asin(tx[b] * tz[a] - tz[b] * tx[a]) / (6 * ds); }
+  // Überhöhte Kurven: bank = Anstieg nach außen (Tangens), weich ein- und ausgeblendet; out = +1, wenn außen links ist
+  let bank = null, out = 0;
+  if (def.bank) { const full = Math.tan(def.bank * Math.PI / 180), W = Math.round(70 / ds), box = a => a.map((_, i) => { let s = 0; for (let j = -W; j <= W; j++) s += a[mod(i + j, N)]; return s / (2 * W + 1); }); out = -Math.sign(k.reduce((a, b) => a + b, 0)); bank = box(box(k.map(v => Math.abs(v) > .0015 ? full : 0))); }
+  // Höhe der Fahrbahn über der Mittellinie, gedreht um die Innenkante; hinter der Außenmauer steigt nichts mehr
+  const rise = (i, lat) => bank ? bank[i] * Math.min(2 * half + 1.5, Math.max(0, out * lat + half)) : 0;
   // Auslauf bis zur Leitplanke; innen an engen Kurven schmaler, damit sich nichts überschneidet
   const side = sgn => {
     let w = Array.from({ length: N }, (_, i) => { let m = half + 13; for (let j = -8; j <= 8; j++) { const c = k[mod(i + j, N)] * sgn; if (c > 0) m = Math.min(m, 0.75 / c); } return Math.max(m, half + 3.5); });
     const st = Math.round(60 / ds); // Boxengerade: Mauer näher
     for (let i = -110; i < st + 40; i++) w[mod(i, N)] = Math.min(w[mod(i, N)], half + 6);
     for (let n = 0; n < 40; n++) w = w.map((v, i) => Math.min(v, (w[mod(i - 1, N)] + w[(i + 1) % N]) / 2 + 0.02));
+    if (bank && sgn === out) w = w.map((v, i) => Math.min(v, half + 1.2 + 4 * (1 - bank[i] / Math.tan(def.bank * Math.PI / 180))));
     return Float64Array.from(w);
   };
-  const T = { id: def.id, N, ds, L, half, x, z, y, tx, tz, k, wallL: side(1), wallR: side(-1) };
+  const T = { id: def.id, N, ds, L, half, x, z, y, tx, tz, k, bank, out, rise, wallL: side(1), wallR: side(-1) };
   lookups(T); racingLine(T); puddleMap(T);
   return T;
 }
@@ -54,9 +60,10 @@ function lookups(T) {
     let ex = m(tx), ez = m(tz); const l = Math.hypot(ex, ez); ex /= l; ez /= l;
     const lat = (px - m(x)) * ez - (pz - m(z)) * ex;
     const g0 = (y[j] - y[mod(i - 1, N)]) / (2 * ds), g1 = (y[(j + 1) % N] - y[i]) / (2 * ds);
-    return { i, s: (i + f) * ds, lat, y: m(y), tx: ex, tz: ez, nx: ez, nz: -ex, grade: g0 + (g1 - g0) * f, wallL: m(T.wallL), wallR: m(T.wallR) };
+    const b = T.bank ? m(T.bank) : 0, h = b ? b * Math.min(2 * T.half + 1.5, Math.max(0, T.out * lat + T.half)) : 0;
+    return { i, s: (i + f) * ds, lat, y: m(y) + h, cross: b && T.out * lat + T.half > 0 ? T.out * b : 0, tx: ex, tz: ez, nx: ez, nz: -ex, grade: g0 + (g1 - g0) * f, wallL: m(T.wallL), wallR: m(T.wallR) };
   };
-  T.at = (s, lat = 0) => { const p = mod(s, L) / ds, i = Math.floor(p) % N, f = p - Math.floor(p), j = (i + 1) % N, m = a => a[i] + (a[j] - a[i]) * f; const ex = m(tx), ez = m(tz); return { i, x: m(x) + ez * lat, z: m(z) - ex * lat, y: m(y), tx: ex, tz: ez, yaw: Math.atan2(ex, ez) }; };
+  T.at = (s, lat = 0) => { const p = mod(s, L) / ds, i = Math.floor(p) % N, f = p - Math.floor(p), j = (i + 1) % N, m = a => a[i] + (a[j] - a[i]) * f; const ex = m(tx), ez = m(tz); return { i, x: m(x) + ez * lat, z: m(z) - ex * lat, y: m(y) + (T.rise?.(i, lat) ?? 0), tx: ex, tz: ez, yaw: Math.atan2(ex, ez) }; };
 }
 // Weg durch die offene Welt als Strecke: Punkte [x, z, y] alle paar Meter. Rundkurs mit Ideallinie oder Navi-Weg auf der rechten Spur
 export function routeTrack(points, closed, race) {
@@ -97,7 +104,8 @@ export function speedProfile(T, grip = 1, spec) {
   const S = spec ?? SPEC, P = 0.92 * Math.max(...S.torque.map(([r, t]) => r * t)) * Math.PI / 30;
   const { N, ds, lineK: lk } = T, mu = 0.8765 * S.mu * grip, aero = 0.5 * RHO * S.cla / S.m, v = new Float64Array(N); if (!spec) T.speed = v;
   const vert = Array.from({ length: N }, (_, i) => (T.y[(i + 5) % N] - 2 * T.y[i] + T.y[mod(i - 5, N)]) / (25 * ds * ds));
-  for (let i = 0; i < N; i++) { const d = Math.abs(lk[i]) - mu * (aero + vert[i]); v[i] = d > 1e-4 ? Math.min(84, Math.sqrt(mu * G / d)) : 84; }
+  // Überhöhung (T.bank) trägt in der Steilkurve einen Teil der Querkraft
+  for (let i = 0; i < N; i++) { const s = T.bank?.[i] ?? 0, d = Math.abs(lk[i]) * (1 - mu * s) - mu * (aero + vert[i]); v[i] = d > 1e-4 ? Math.min(84, Math.sqrt((mu + s) * G / d)) : 84; }
   const room = (i, s) => { const c = mu * (G + aero * s * s), l = lk[i] * s * s; return Math.sqrt(Math.max(0, c * c - l * l)); };
   for (let i = 2 * N; i > 0; i--) { const a = i % N, b = (i - 1) % N, s = v[a]; v[b] = Math.min(v[b], Math.sqrt(s * s + 2 * ds * (0.86 * room(a, s) + 0.0007 * s * s))); }
   for (let i = 0; i < 2 * N; i++) { const a = i % N, b = (i + 1) % N, s = v[a]; v[b] = Math.min(v[b], Math.sqrt(s * s + 2 * ds * Math.max(0.3, Math.min(0.5 * room(a, s), P / S.m / Math.max(s, 15) - 0.65 * S.cda / S.m * s * s)))); }

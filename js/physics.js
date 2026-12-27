@@ -3,6 +3,8 @@
 // Achsen: vorwärts = (sin yaw, cos yaw), links = (cos yaw, -sin yaw) in der (x,z)-Ebene.
 // Gier- und Lenkwinkel sind positiv nach links. Einheiten: SI.
 export const G = 9.81, RHO = 1.2;
+// Neben der Strecke zählt der Untergrund, nicht der Reifen: Gras hält bei jedem Auto rund 0,6, Schnee 0,45 (offroad hebt das leicht an)
+export const offMu = (S, snow) => (snow ? .45 : .6) * Math.sqrt(S.offroad) / S.mu;
 export const SPEC = {
   m: 1300, Iz: 1950, a: 1.40, b: 1.30, h: 0.44, half: 0.83, R: 0.33, Iw: 1.6, Ie: 0.12,
   mu: 1.62, muRear: 1.12, loadSens: 0.055, kp: 0.095, apF: 0.125, apR: 0.108, C: 1.34,
@@ -39,7 +41,7 @@ export class Car {
     this.vx = Math.sin(yaw) * v; this.vz = Math.cos(yaw) * v;
     this.u = v; this.v = 0; this.ax = 0; this.ay = 0; this.vert = 0; this.vv = null;
     this.steer = 0; this.gear = 1; this.shiftT = 0; this.shiftWait = 0; this.rpm = this.spec.idle;
-    this.air = false; this.roll = this.rollV = this.pitch = this.pitchV = 0; this.gradF = this.gradL = 0; this.thr = 0; this.hit = 0;
+    this.air = false; this.bankA = 0; this.off = 0; this.roll = this.rollV = this.pitch = this.pitchV = 0; this.gradF = this.gradL = 0; this.thr = 0; this.hit = 0;
     for (const w of this.w) { w.om = v / this.spec.R; w.slip = 0; }
     if (v > 0) while (this.gear < 6 && v / this.spec.R * this.ratio(this.gear) * RPM > 6900 * this.rl) this.gear++;
   }
@@ -88,7 +90,7 @@ export class Car {
     this.u = u; this.v = v; this.steer = steer;
     const sp2 = u * u + v * v, q = 0.5 * RHO * sp2, W = this.w;
     // Radlasten
-    const W0 = this.air ? 0 : S.m * G * clamp(1 + this.vert / G, 0.25, 1.9), down = this.air ? 0 : q * S.cla; // in der Luft trägt kein Rad
+    const W0 = this.air ? 0 : S.m * (G * clamp(1 + this.vert / G, 0.25, 1.9) + (this.bankA ?? 0)), down = this.air ? 0 : q * S.cla * (1 - .2 * (this.off ?? 0)); // neben der Strecke fällt auch der Abtrieb fast weg // in der Luft trägt kein Rad
     const dx = this.ax * S.m * S.h / L / 2, dy = this.ay * S.m * S.h / (2 * S.half);
     const f = W0 * S.b / L / 2 + down * S.aeroFront / 2, r = W0 * S.a / L / 2 + down * (1 - S.aeroFront) / 2;
     W[0].Fz = f - dx - dy * S.rollFront; W[1].Fz = f - dx + dy * S.rollFront;
@@ -167,7 +169,10 @@ export function applyTrack(car, track, dt, wx = null) {
   const sy = Math.sin(car.yaw), cy = Math.cos(car.yaw);
   const fl = sy * q.nx + cy * q.nz, ll = cy * q.nx - sy * q.nz; // Fahrzeugachsen auf Streckennormale (links)
   const ft = sy * q.tx + cy * q.tz, lt = cy * q.tx - sy * q.tz;
-  car.gradF = ft * q.grade; car.gradL = lt * q.grade;
+  const cr = q.cross ?? 0;
+  car.gradF = ft * q.grade + fl * cr; car.gradL = lt * q.grade + ll * cr;
+  // In der Steilkurve drückt die Querbeschleunigung das Auto zusätzlich auf die Straße
+  car.bankA = cr ? Math.min(12, Math.max(0, -car.ay * ll * Math.sign(cr)) * Math.abs(cr)) : 0;
   const vv = (car.vx * q.tx + car.vz * q.tz) * q.grade;
   if (car.vv != null) car.vert += (Math.max(-12, Math.min(12, (vv - car.vv) / dt)) - car.vert) * Math.min(1, dt * 9);
   car.vv = vv;
@@ -176,10 +181,10 @@ export function applyTrack(car, track, dt, wx = null) {
     const d = Math.abs(q.lat + w.x * fl + w.y * ll), e = track.half;
     w.surf = d < e ? 0 : d < e + 1.1 ? 1 : 2;
     w.water = 0; const lat = q.lat + w.x * fl + w.y * ll;
-    if (w.surf === 2) { w.mu = 0.62 * car.spec.offroad; w.drag = 0.08 / car.spec.offroad; off++; } else { w.mu = w.surf ? 0.94 : 1; w.drag = 0.012;
+    if (w.surf === 2) { w.mu = offMu(car.spec); w.drag = 0.09 / car.spec.offroad; off++; } else { w.mu = w.surf ? 0.94 : 1; w.drag = 0.012;
       if (wx?.level) { const p = track.puddleAt(q.s + w.x * ft + w.y * lt, lat, wx.level), v = Math.abs(car.u); w.water = p; w.mu *= 1 - 0.42 * p * Math.min(1, Math.max(0, (v - 12) / 33)); w.drag += p * Math.min(0.05, v * 0.0012); if (w.surf) w.mu *= 0.85; }
       if (wx?.type === 'snow') { if (Math.abs(lat - track.line[q.i]) > 2.4) w.mu *= 0.9; w.drag += 0.012; } }
-    if (w.surf === 2 && wx?.type === 'snow') w.mu = 0.85;
+    if (w.surf === 2) w.mu = offMu(car.spec, wx?.type === 'snow');
   }
   car.off = off;
   car.hit *= 0.9;

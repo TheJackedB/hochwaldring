@@ -3,10 +3,10 @@ import * as THREE from '../vendor/three.module.js';
 const mod = (a, n) => ((a % n) + n) % n, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 // Kurven der Strecke: zusammenhängende Krümmung in eine Richtung mit mindestens 14 Grad. dir 1 = links, -1 = rechts
 export function findCorners(T) {
-  const out = [], bend = i => { const v = T.k[mod(i, T.N)]; return Math.abs(v) > 1 / 260 ? Math.sign(v) : 0; }; let start = 0; while (bend(start) && start < T.N) start++;
+  const out = [], bend = i => { const v = T.k[mod(i, T.N)]; return Math.abs(v) > 1 / (T.bank ? 400 : 260) ? Math.sign(v) : 0; }; let start = 0; while (bend(start) && start < T.N) start++;
   let c = null; const close = () => { if (c) { const a = Math.abs(c.ang) * 180 / Math.PI; if (a > 14) out.push({ s0: mod(c.a, T.N) * T.ds, len: (c.b - c.a) * T.ds, dir: c.dir, deg: Math.round(a), r: 1 / c.k }); c = null; } };
   for (let i = start; i <= start + T.N; i++) { const d = bend(i); if (c && (d === -c.dir || (!d && (i - c.b) * T.ds > 22))) close(); if (!d) continue; c ??= { a: i, dir: d, ang: 0, k: 0 }; c.b = i; const v = T.k[mod(i, T.N)]; c.ang += v * T.ds; c.k = Math.max(c.k, Math.abs(v)); } close();
-  for (const o of out) o.name = (o.deg > 140 ? 'Kehre' : o.r < 60 ? 'scharf' : o.r < 120 ? '' : 'leicht'); return out.sort((a, b) => a.s0 - b.s0);
+  for (const o of out) o.name = T.bank ? 'Steilkurve' : (o.deg > 140 ? 'Kehre' : o.r < 60 ? 'scharf' : o.r < 120 ? '' : 'leicht'); return out.sort((a, b) => a.s0 - b.s0);
 }
 const LEN = 70, STEP = 4;
 export class Navi {
