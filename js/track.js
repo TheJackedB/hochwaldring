@@ -102,10 +102,10 @@ function racingLine(T) {
 // Ohne eigenes Auto (spec) gilt es als Standardprofil der Strecke
 export function speedProfile(T, grip = 1, spec) {
   const S = spec ?? SPEC, P = 0.92 * Math.max(...S.torque.map(([r, t]) => r * t)) * Math.PI / 30;
-  const { N, ds, lineK: lk } = T, mu = 0.8765 * S.mu * grip, aero = 0.5 * RHO * S.cla / S.m, v = new Float64Array(N); if (!spec) T.speed = v;
+  const { N, ds, lineK: lk } = T, mu = 0.8765 * S.mu * grip, aero = 0.5 * RHO * S.cla / S.m, v = new Float64Array(N), cap = S.cap ?? 84; if (!spec) T.speed = v;
   const vert = Array.from({ length: N }, (_, i) => (T.y[(i + 5) % N] - 2 * T.y[i] + T.y[mod(i - 5, N)]) / (25 * ds * ds));
   // Überhöhung (T.bank) trägt in der Steilkurve einen Teil der Querkraft
-  for (let i = 0; i < N; i++) { const s = T.bank?.[i] ?? 0, d = Math.abs(lk[i]) * (1 - mu * s) - mu * (aero + vert[i]); v[i] = d > 1e-4 ? Math.min(84, Math.sqrt((mu + s) * G / d)) : 84; }
+  for (let i = 0; i < N; i++) { const s = T.bank?.[i] ?? 0, d = Math.abs(lk[i]) * (1 - mu * s) - mu * (aero + vert[i]); v[i] = d > 1e-4 ? Math.min(cap, Math.sqrt((mu + s) * G / d)) : cap; }
   const room = (i, s) => { const c = mu * (G + aero * s * s), l = lk[i] * s * s; return Math.sqrt(Math.max(0, c * c - l * l)); };
   for (let i = 2 * N; i > 0; i--) { const a = i % N, b = (i - 1) % N, s = v[a]; v[b] = Math.min(v[b], Math.sqrt(s * s + 2 * ds * (0.86 * room(a, s) + 0.0007 * s * s))); }
   for (let i = 0; i < 2 * N; i++) { const a = i % N, b = (i + 1) % N, s = v[a]; v[b] = Math.min(v[b], Math.sqrt(s * s + 2 * ds * Math.max(0.3, Math.min(0.5 * room(a, s), P / S.m / Math.max(s, 15) - 0.65 * S.cda / S.m * s * s)))); }

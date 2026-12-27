@@ -1,5 +1,10 @@
 // KI-Fahrer: nutzt dieselbe Physik wie der Spieler, folgt der Ideallinie und weicht aus.
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+// Zehn Stufen: PACE = Anteil am Tempoprofil. Ab MIRROR fahren die Gegner mit den Fahrwerten des Spielerautos, Mogger (9) zusätzlich mit mehr Haftung, Leistung und Bremse
+export const LEVELS = ['Beginner', 'Rookie', 'Amateur', 'Fahrer', 'Sportler', 'Profi', 'Experte', 'Meister', 'Legende', 'Mogger'], MOGGER = 9, MIRROR = 8, CAP = 220;
+const PACE = [.62, .7, .77, .83, .88, .915, .945, .97, .99, 1];
+export const paceOf = (level, i) => PACE[level] + (i - 2) * (level === MOGGER ? .004 : .009);
+export const mogger = S => ({ ...S, mu: S.mu * 1.12, torque: S.torque.map(([r, t]) => [r, t * 1.15]), brake: S.brake * 1.15, cla: S.cla * 1.15 });
 export class Driver {
   constructor(car, track, pace, seed = 0) { Object.assign(this, { car, track, pace, seed, off: 0, stuck: 0, lane: 0, laneT: 0, t: seed * 7 }); }
   // Wartet an der Startampel: gilt nicht als festgefahren und hält nach dem Start zunächst seine Spur
