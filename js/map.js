@@ -25,6 +25,14 @@ const ROADS = [
   ['Tannauer Straße', 'land', ['tann', [750, 2600], [1450, 1800], 'birk']], ['Höhenstraße', 'land', ['tann', [1400, 3600], [2100, 4350], [3000, 4600], [3900, 4350], [4350, 3600], [4000, 2900], 'eich']],
   ['Uferstraße', 'land', ['c04', [0, -2480], [-600, -2230], [-1700, -2180], [-2800, -2380], [-3300, -2900], 'rw']], ['Nordtor', 'land', ['c47', 'rn']], ['Osttor', 'land', ['c84', [2700, -2595], 're']], ['Südtor', 'land', ['c40', [1150, -4000], 'rs']],
 ];
+// Werkstätten und Racing-Center rund um den Stadtpark. b: Häuserblock, f: Richtung zur Straße, l: Parzellen (u, v), o: Versatz entlang der Straße, w: Breite
+export const SITES = [
+  { id: 'race', name: 'Racing-Center', t: 'RC', col: '#ff5a4a', b: [2, 2], f: [-1, 0], l: ['3,1', '3,2'], o: [0, 0], w: 88, text: 'Hier startest du alle Rennen der offenen Welt und die Rundkurse.' },
+  { id: 'tuner', name: 'Tuner', t: 'T', col: '#4db4ff', b: [5, 3], f: [1, 0], l: ['0,1'], o: [0, -23], w: 42, text: 'Upgrades für dein Auto, Autowechsel und Kauf.' },
+  { id: 'paint', name: 'Lackierwerkstatt', t: 'L', col: '#ff7ad0', b: [3, 4], f: [0, -1], l: ['1,0'], o: [23, 0], w: 42, text: 'Eigene Farben und Oberflächen für jedes Auto.' },
+].map(s => { const [nx, nz] = s.f, x = -(CITY.x0 + (s.b[0] + .5) * CITY.step) + nx * 92 + s.o[0], z = CITY.n0 + (s.b[1] + .5) * CITY.step + nz * 92 + s.o[1]; return { ...s, site: true, x: x - nx * 7, z: z - nz * 7, ox: x, oz: z, y: CITY.y, yaw: Math.atan2(nx, nz) }; }); // x, z: Haltepunkt im Hof; ox, oz: Mitte der Baulinie
+// Liegt ein Punkt in Hof oder Einfahrt? Dort bleiben Bäume, Laternen, Bänke und Parkende weg
+export const inSite = (x, z) => SITES.some(s => { const dx = x - s.ox, dz = z - s.oz, [nx, nz] = s.f, d = dx * nx + dz * nz, l = dx * nz - dz * nx; return Math.abs(l) < s.w / 2 && d > -46 && d < 9; });
 const PARK = new Set(['c33-c43', 'c43-c53', 'c42-c43', 'c43-c44']); // hier verläuft keine Straße, sondern der Stadtpark
 for (let j = 0; j < CITY.ny; j++) ROADS.push([['Hafenstraße', 'Südring', 'Marktstraße', 'Parkallee', 'Hauptstraße', 'Lindenweg', 'Goetheallee', 'Nordring'][j], 'city', Array.from({ length: CITY.nx }, (_, i) => `c${i}${j}`)]);
 for (let i = 0; i < CITY.nx; i++) ROADS.push([`${i + 1}. Querstraße`, 'city', Array.from({ length: CITY.ny }, (_, j) => `c${i}${j}`)]);
@@ -120,21 +128,22 @@ export function buildMap() {
   const r = rng(77), towers = [], houses = [], solid = new Map(), block = (o, R) => { for (let a = Math.floor((o.x - R) / 32); a <= Math.floor((o.x + R) / 32); a++) for (let b = Math.floor((o.z - R) / 32); b <= Math.floor((o.z + R) / 32); b++) put(solid, key(a, b), o); };
   const mid = [CITY.x0 + CITY.step * 4, CITY.n0 + CITY.step * 3.5];
   for (let i = 0; i < CITY.nx - 1; i++) for (let j = 0; j < CITY.ny - 1; j++) { if ((i === 3 || i === 4) && (j === 2 || j === 3)) continue; const a = CITY.x0 + i * CITY.step, b = CITY.n0 + j * CITY.step, G0 = CITY.step / 2 - 13;
-    for (let u = 0; u < 4; u++) for (let v = 0; v < 4; v++) { if (u % 3 && v % 3) continue; if (r() < .05) continue; const p = G0 / 2, w = p - 3 - r() * 7, l = p - 3 - r() * 7, side = (k, s) => (k - 1.5) * p + (k === 0 ? 1 : k === 3 ? -1 : 0) * -(p - s) / 2, e = a + CITY.step / 2 + side(u, w), n = b + CITY.step / 2 + side(v, l), core = Math.exp(-((e - mid[0]) ** 2 + (n - mid[1]) ** 2) / 2.6e5), t = { x: -e, z: n, y: CITY.y, w, l, h: 12 + r() ** 2 * 26 + core * (22 + r() ** 2 * 125), s: r(), c: r(), fx: u === 0 ? 1 : u === 3 ? -1 : 0, fz: v === 0 ? -1 : v === 3 ? 1 : 0, b: i * 10 + j }; towers.push(t); /* fx, fz: Seiten zur Straße */ block({ x: t.x, z: t.z, w: w / 2, l: l / 2, c: 1, s: 0 }, 45); } }
+    for (let u = 0; u < 4; u++) for (let v = 0; v < 4; v++) { if (u % 3 && v % 3) continue; if (r() < .05) continue; const p = G0 / 2, w = p - 3 - r() * 7, l = p - 3 - r() * 7, side = (k, s) => (k - 1.5) * p + (k === 0 ? 1 : k === 3 ? -1 : 0) * -(p - s) / 2, e = a + CITY.step / 2 + side(u, w), n = b + CITY.step / 2 + side(v, l), core = Math.exp(-((e - mid[0]) ** 2 + (n - mid[1]) ** 2) / 2.6e5), t = { x: -e, z: n, y: CITY.y, w, l, h: 12 + r() ** 2 * 26 + core * (22 + r() ** 2 * 125), s: r(), c: r(), fx: u === 0 ? 1 : u === 3 ? -1 : 0, fz: v === 0 ? -1 : v === 3 ? 1 : 0, b: i * 10 + j }; t.off = SITES.some(s => s.b[0] === i && s.b[1] === j && s.l.includes(u + ',' + v)); if (!t.off) towers.push(t); /* fx, fz: Seiten zur Straße */ block({ x: t.x, z: t.z, w: w / 2, l: l / 2, c: 1, s: 0, off: t.off }, 45); } }
   for (const id in VILLAGES) for (const [e, dir] of nodes[id].out) for (let s = 34; s < Math.min(330, e.L / 2 - 20); s += 25) for (const side of [-1, 1]) {
     if (r() < .16 + s / 900) continue; const i = clamp(Math.round((dir > 0 ? s : e.L - s) / e.ds), 0, e.n - 1), lat = side * (e.half + 11 + r() * 6), x = e.x[i] + e.tz[i] * lat, z = e.z[i] - e.tx[i] * lat; land(x, z); if (O.d < 6.5 || houses.some(h => (h.x - x) ** 2 + (h.z - z) ** 2 < 400)) continue;
     const yaw = Math.atan2(e.tx[i], e.tz[i]) + (side > 0 ? Math.PI : 0), w = 5.5, l = 6.2; houses.push({ x, z, y: O.h, yaw, k: r() * 4 | 0, id }); block({ x, z, w, l, c: Math.cos(yaw), s: Math.sin(yaw) }, 12); }
   const churches = Object.keys(VILLAGES).map(id => { const o = nodes[id]; for (let a = 0; a < 6.3; a += .4) for (const R of [38, 48, 60]) { const x = o.x + Math.cos(a) * R, z = o.z + Math.sin(a) * R; land(x, z); if (O.d > 13 && !houses.some(h => (h.x - x) ** 2 + (h.z - z) ** 2 < 600)) { block({ x, z, w: 5, l: 13, c: Math.cos(a), s: Math.sin(a) }, 18); return { x, z, y: O.h, yaw: a }; } } return null; }).filter(Boolean);
 
   // Laternen in der Stadt, abwechselnd links und rechts
-  const lamps = []; for (const e of edges) if (e.kind === 'city') for (let s = 30, q = e.id % 2 ? 1 : -1; s < e.L - 24; s += 38, q = -q) { const i = Math.round(s / e.ds), lat = q * (e.half + 1), x = e.x[i] + e.tz[i] * lat, z = e.z[i] - e.tx[i] * lat; lamps.push({ x, z, y: e.y[i], yaw: Math.atan2(e.tx[i], e.tz[i]) + (q > 0 ? Math.PI : 0), e: e.id }); block({ x, z, r: .13 }, 4); }
+  const lamps = []; for (const e of edges) if (e.kind === 'city') for (let s = 30, q = e.id % 2 ? 1 : -1; s < e.L - 24; s += 38, q = -q) { const i = Math.round(s / e.ds), lat = q * (e.half + 1), x = e.x[i] + e.tz[i] * lat, z = e.z[i] - e.tx[i] * lat; const off = inSite(x, z); if (!off) lamps.push({ x, z, y: e.y[i], yaw: Math.atan2(e.tx[i], e.tz[i]) + (q > 0 ? Math.PI : 0), e: e.id }); block({ x, z, r: .13, off }, 4); }
 
   // Straßenbäume und parkende Autos. Erst nach Bonustafeln und Schanzen aufstellen (furnish), sonst verschieben sich deren Plätze und Spielstände
   const parked = [], street = new Map(); function furnish() {
+    for (const [k, l] of solid) if (l.some(o => o.off)) solid.set(k, l.filter(o => !o.off));
     const r = rng(4242); for (const e of edges) if (e.kind === 'city') for (const q of [1, -1]) {
       const P = (s, lat) => { const i = Math.round(s / e.ds); return { x: e.x[i] + e.tz[i] * lat, z: e.z[i] - e.tx[i] * lat, y: e.y[i], yaw: Math.atan2(e.tx[i], e.tz[i]) }; };
-      for (let s = 32; s < e.L - 30; s += 6.6) if (r() < .24) { const o = P(s, q * 6.15); o.k = r() * 2.3 | 0; o.v = r(); if (q > 0) o.yaw += Math.PI; parked.push(o); block({ x: o.x, z: o.z, w: .9, l: 2.2, c: Math.cos(o.yaw), s: Math.sin(o.yaw) }, 6); }
-      for (let s = 49; s < e.L - 40; s += 38) { const o = P(s, q * 8.1), k = key(Math.floor(o.x / CELL), Math.floor(o.z / CELL)); put(street, k, { x: o.x, z: o.z, y: o.y - .1, k: 0, s: .42 + r() * .16, h: 1.15, r: r() * 6.28 }); }
+      for (let s = 32; s < e.L - 30; s += 6.6) if (r() < .24) { const o = P(s, q * 6.15); o.k = r() * 2.3 | 0; o.v = r(); if (q > 0) o.yaw += Math.PI; if (inSite(o.x, o.z)) continue; parked.push(o); block({ x: o.x, z: o.z, w: .9, l: 2.2, c: Math.cos(o.yaw), s: Math.sin(o.yaw) }, 6); }
+      for (let s = 49; s < e.L - 40; s += 38) { const o = P(s, q * 8.1); if (inSite(o.x, o.z)) continue; const k = key(Math.floor(o.x / CELL), Math.floor(o.z / CELL)); put(street, k, { x: o.x, z: o.z, y: o.y - .1, k: 0, s: .42 + r() * .16, h: 1.15, r: r() * 6.28 }); }
     } trees.clear();
   }
 
@@ -162,6 +171,11 @@ export function buildMap() {
   function guide(x, z, to) {
     const { e, i } = nearest(x, z), n = nodes[to]; let best = null; for (const [o, d] of [[e.b, 1], [e.a, -1]]) { const p = o === n ? [] : path(o.id, to); if (!p) continue; const own = [e, d, i, d > 0 ? e.n - 1 : 0], c = (d > 0 ? e.L - i * e.ds : i * e.ds) / (e.v || 25) + p.reduce((s, [q]) => s + q.L / (q.v || 25), 0); if (!best || c < best.c) best = { c, p: [own, ...p] }; } return best && points(best.p);
   }
+  // Weg bis zu einem Punkt mitten auf einer Straße
+  function guideAt(x, z, X, Z) {
+    const A = nearest(x, z), B = nearest(X, Z), { e, i } = A, t = B.e, j = B.i, c = (q, n) => n * q.ds / (q.v || 25); if (e === t) return points([[e, j >= i ? 1 : -1, i, j]]);
+    let best = null; for (const [o, d] of [[e.b, 1], [e.a, -1]]) for (const [n, D] of [[t.a, 1], [t.b, -1]]) { const p = o === n ? [] : path(o.id, n.id); if (!p) continue; const cost = c(e, d > 0 ? e.n - 1 - i : i) + c(t, D > 0 ? j : t.n - 1 - j) + p.reduce((s, [q]) => s + c(q, q.n), 0); if (!best || cost < best.c) best = { c: cost, p: [[e, d, i, d > 0 ? e.n - 1 : 0], ...p, [t, D, D > 0 ? 0 : t.n - 1, j]] }; } return best && points(best.p);
+  }
   const length = edges.reduce((s, e) => s + e.L, 0);
-  return { nodes, edges, land, out: O, road, nearest, base, woods, town, towers, houses, churches, lamps, parked, furnish, block, treesIn, solids, path, loop, guide, length, noise, fbm };
+  return { nodes, edges, land, out: O, road, nearest, base, woods, town, towers, houses, churches, lamps, parked, furnish, block, treesIn, solids, path, loop, guide, guideAt, length, noise, fbm };
 }

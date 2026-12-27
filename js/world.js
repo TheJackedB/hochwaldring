@@ -144,8 +144,8 @@ export function buildWorld(scene, renderer, T, fine = true) {
   const gl = new THREE.Mesh(gloss.geo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .05, metalness: .75 })); gl.castShadow = true; scene.add(gl);
   scene.traverse(m => m.isMesh && m.material.isMeshStandardMaterial && patch(m.material));
   // Pflanzen um den Betrachter nachführen; Umkreis und Dichte je Grafikstufe
-  const plants = (eye, s, q, all) => { trees.update(eye, [0, 55, 80, 95][q]); lawn.update(eye, s, [0, .45, 1, 1][q], U.uSnow.value > 0, all); };
-  return { surfaces, sky: light.sky, light, lights, plants, land, setWeather: t => light.setWeather(t), tier: q => { light.tier(q); U.uFine.value = q > 2 ? 1 : 0; }, nearTrees: on => { U.uNear.value = on ? trees.lim : 0; } };
+  let far = 1; const plants = (eye, s, q, all) => { trees.update(eye, [0, 55, 80, 95][q] * far); lawn.update(eye, s, [0, .45, 1, 1][q], U.uSnow.value > 0, all); };
+  return { surfaces, sky: light.sky, light, lights, plants, land, setWeather: t => light.setWeather(t), tier: q => { light.tier(q); U.uFine.value = q > 2 ? 1 : 0; }, view: k => { far = k; trees.cap = trees.capOf(k); }, nearTrees: on => { U.uNear.value = on ? trees.lim : 0; } };
 }
 
 // Reifenspuren (Ringpuffer) und Qualm

@@ -82,16 +82,16 @@ class Forest extends Trees {
 // ---------- Gras: Felder von 20 m rund ums Auto, jedes in Häppchen gesetzt
 const PATCH = 20, FULL = 3000, PART = 500;
 class Lawn {
-  constructor(scene, M) { this.M = M; const [g, m] = tuft(); this.slots = Array.from({ length: 45 }, () => { const im = new THREE.InstancedMesh(g, m, FULL); im.setColorAt(0, WHITE); im.receiveShadow = true; im.layers.set(4); im.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 17); im.visible = false; im.k = null; im.done = 0; im.n = 0; scene.add(im); return im; }); this.dens = 0; }
+  constructor(scene, M) { this.M = M; const [g, m] = tuft(); this.slots = []; this.mk = () => { const im = new THREE.InstancedMesh(g, m, FULL); im.setColorAt(0, WHITE); im.receiveShadow = true; im.layers.set(4); im.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 17); im.visible = false; im.k = null; im.done = 0; im.n = 0; scene.add(im); return im; }; this.dens = 0; this.k = 1; this.slots.push(this.mk()); }
   fill(im, all) {
     const { M } = this, r = im.done ? im.rnd : im.rnd = rng((im.i * 92821 ^ im.j * 68917) >>> 0), A = im.instanceMatrix.array, C = im.instanceColor.array, to = all ? FULL : Math.min(FULL, im.done + PART), from = im.n; let y = 0;
     for (let k = im.done; k < to; k++) { const x = (im.i + r()) * PATCH, z = (im.j + r()) * PATCH, a = r(), b = r() * 6.283, S = .75 + r() * .6, v = r(); y = M.land(x, z); const d = M.out.d; if (d < .02 || M.town(x, z) > .5 || y < 26 || y > 480) continue; const edge = Math.min(1, d / 5), pt = .5 + .5 * Math.sin(x * .31 + Math.sin(z * .23) * 2) * Math.sin(z * .27), H = (.3 + .3 * edge + .55 * pt * edge) * (.75 + a * .5), c = Math.cos(b) * S, s = Math.sin(b) * S, o = im.n * 16; A[o] = c; A[o + 2] = -s; A[o + 5] = H; A[o + 8] = s; A[o + 10] = c; A[o + 12] = x; A[o + 13] = y - .08; A[o + 14] = z; A[o + 15] = 1; const q = .72 + v * .4 + pt * .12, dry = a * .12 + (1 - pt) * .1; C[im.n * 3] = q * (.92 + dry); C[im.n * 3 + 1] = q; C[im.n * 3 + 2] = q * (.86 - dry); im.n++; }
     im.done = to; im.boundingSphere.center.set((im.i + .5) * PATCH, y, (im.j + .5) * PATCH); if (im.n > from) { im.instanceMatrix.addUpdateRange(from * 16, (im.n - from) * 16); im.instanceColor.addUpdateRange(from * 3, (im.n - from) * 3); im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true; }
   }
   update(eye, dens, snow) {
-    this.dens = dens; const I = Math.floor(eye.x / PATCH), J = Math.floor(eye.z / PATCH), want = []; if (dens) for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const d = Math.hypot((I + i + .5) * PATCH - eye.x, (J + j + .5) * PATCH - eye.z); if (d < 68) want.push([d, I + i, J + j]); } want.sort((a, b) => a[0] - b[0]);
-    const keep = new Set(want.map(w => w[1] + ',' + w[2])), free = this.slots.filter(m => !keep.has(m.k)); for (const [, i, j] of want) { const k = i + ',' + j; if (this.slots.some(m => m.k === k) || !free.length) continue; const m = free.pop(); Object.assign(m, { k, i, j, done: 0, n: 0 }); }
-    for (const m of this.slots) { const d = Math.max(0, Math.hypot((m.i + .5) * PATCH - eye.x, (m.j + .5) * PATCH - eye.z) - 12), on = keep.has(m.k) && m.n > 0; m.visible = on; m.d = keep.has(m.k) ? d : 1e9; if (on) m.count = Math.min(m.n, Math.round(FULL * dens * (snow ? .4 : 1) * Math.max(.1, 1 - d / 58))); }
+    this.dens = dens; const K = Math.min(2, Math.max(.6, this.k)), n = Math.ceil(3 * K), I = Math.floor(eye.x / PATCH), J = Math.floor(eye.z / PATCH), want = []; if (dens) for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const d = Math.hypot((I + i + .5) * PATCH - eye.x, (J + j + .5) * PATCH - eye.z); if (d < 68 * K) want.push([d, I + i, J + j]); } want.sort((a, b) => a[0] - b[0]);
+    while (this.slots.length < want.length) this.slots.push(this.mk()); const keep = new Set(want.map(w => w[1] + ',' + w[2])), free = this.slots.filter(m => !keep.has(m.k)); for (const [, i, j] of want) { const k = i + ',' + j; if (this.slots.some(m => m.k === k) || !free.length) continue; const m = free.pop(); Object.assign(m, { k, i, j, done: 0, n: 0 }); }
+    for (const m of this.slots) { const d = Math.max(0, Math.hypot((m.i + .5) * PATCH - eye.x, (m.j + .5) * PATCH - eye.z) - 12), on = keep.has(m.k) && m.n > 0; m.visible = on; m.d = keep.has(m.k) ? d : 1e9; if (on) m.count = Math.min(m.n, Math.round(FULL * dens * (snow ? .4 : 1) * Math.max(.1, 1 - d / (58 * K)))); }
   }
   step(all) { let b = null; for (const m of this.slots) if (m.k && m.d < 1e9 && m.done < FULL && (!b || m.d < b.d)) b = m; if (!b) return false; this.fill(b, all); return true; }
 }
@@ -118,13 +118,16 @@ export function buildOpen(scene, renderer, M, fine = true) {
   { const b = new Batch(); b.add(box(.08, 2.9, .08), at(), W, MET); inst(b.geo(), poles); }
 
   scene.traverse(m => m.isMesh && m.material.isMeshStandardMaterial && patch(m.material));
-  let q0 = 2; const R = [900, 1300, 1700, 2000], RT = [650, 950, 1200, 1500];
+  let tierQ = 2, view = 1; const R = [900, 1300, 1700, 2000], RT = [650, 950, 1200, 1500];
   // Je Bild höchstens ms Millisekunden Nachschub; all = alles sofort (Start, Schnellreise)
+  // Reichweiten von Straßen, Bäumen, Häuserdetails, Gelände und Gras. k: Sichtweite aus den Optionen
+  const reach = k => { roads.R = R[tierQ] * k; trees.R0 = RT[tierQ] * k; town.R = [110, 180, 240, 320][tierQ] * k; ground.reach = [1, 1.2, 1.35, 1.6][tierQ] * Math.max(.7, k); lawn.k = k; }, again = () => { roads.at = trees.on = ground.eye = town.pos = null; };
   function stream(eye, ms, all) {
     ground.update(eye); roads.update(eye); trees.stream(eye); town.update(eye); const end = performance.now() + (all ? 1e9 : ms); let g = true;
     do { if (ground.step()) { if (ground.dirty) { ground.dirty = false; ground.eye = null; ground.update(eye); } } else if (!roads.step() && !town.step() && !trees.step() && !lawn.step(all)) g = false; } while (g && performance.now() < end); if (!g && ground.dirty !== undefined) ground.update(eye);
   }
   const far = [0, 1, 2, 3, 4].map(() => ({ material: { color: { set() { } } } }));
-  const plants = (eye, s, q, all) => { if (all) { roads.at = trees.on = ground.eye = town.pos = null; } lawn.update(eye, [0, .4, .8, 1][q], U.uSnow.value > 0); stream(eye, 2.5, all); if (all) lawn.update(eye, [0, .4, .8, 1][q], U.uSnow.value > 0); trees.update(eye, [0, 55, 80, 95][q]); };
-  return { surfaces, sky: light.sky, light, lights: far, plants, land: (x, z) => [M.land(x, z), M.out.d], puddle: P.puddleAt, parts, mats, ground, roads, trees, lawn, town, stream, setWeather: t => light.setWeather(t), tier: q => { light.tier(q); U.uFine.value = q > 2 ? 1 : 0; roads.R = R[q]; trees.R0 = RT[q]; town.R = [110, 180, 240, 320][q]; ground.reach = [1, 1.2, 1.35, 1.6][q]; roads.at = trees.on = ground.eye = town.pos = null; }, nearTrees: on => { U.uNear.value = on ? trees.lim : 0; }, get todo() { return ground.want.length + roads.want.length + trees.want.length + town.want.length; } };
+  // Sofort entsteht höchstens die normale Sichtweite, der Rest folgt während der Fahrt. So bleibt die Ladezeit gleich
+  const plants = (eye, s, q, all) => { if (all) { reach(Math.min(1, view)); again(); } lawn.update(eye, [0, .4, .8, 1][q], U.uSnow.value > 0); stream(eye, 2.5, all); if (all) lawn.update(eye, [0, .4, .8, 1][q], U.uSnow.value > 0); trees.update(eye, [0, 55, 80, 95][q] * view); if (all && view > 1) { reach(view); again(); } };
+  return { surfaces, sky: light.sky, light, lights: far, plants, land: (x, z) => [M.land(x, z), M.out.d], puddle: P.puddleAt, parts, mats, ground, roads, trees, lawn, town, stream, setWeather: t => light.setWeather(t), tier: q => { light.tier(q); U.uFine.value = q > 2 ? 1 : 0; tierQ = q; reach(view); again(); }, view: k => { view = k; trees.cap = trees.capOf(k); reach(k); again(); }, nearTrees: on => { U.uNear.value = on ? trees.lim : 0; }, get todo() { return ground.want.length + roads.want.length + trees.want.length + town.want.length; } };
 }

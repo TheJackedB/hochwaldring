@@ -50,9 +50,9 @@ export class Trees {
   constructor(renderer, scene, list) {
     const S = ({ roughnessMap, ...o }, k) => patch(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, ...o }), k), leafM = map => S({ map, vertexColors: true, alphaTest: .4 }, 'leaf'), W = bark();
     this.k = SPECIES[TRACK.theme](leafM, W, S({ side: THREE.FrontSide }, 'trunk'), S({ ...W, side: THREE.FrontSide }, 'leafwood'));
-    this.list = list; this.grid = new Map(); this.at = null; this.cap = 260; const o = new THREE.Object3D(), tiles = {};
+    this.list = list; this.grid = new Map(); this.at = null; this.cap = 260; const most = 900; this.capOf = k => Math.min(most, Math.round(260 * Math.max(1, k * k))); const o = new THREE.Object3D(), tiles = {};
     for (const t of list) { const q = Math.floor(t.x / 60) + ',' + Math.floor(t.z / 60); if (!this.grid.has(q)) this.grid.set(q, []); this.grid.get(q).push(t); (tiles[Math.floor(t.x / 420) + ',' + Math.floor(t.z / 420) + ',' + t.k] ??= []).push(t); o.position.set(t.x, t.y, t.z); o.rotation.y = t.r; o.scale.set(t.s, t.s * t.h, t.s); o.updateMatrix(); t.m = o.matrix.clone(); }
-    for (const k of this.k) { k.far = S({ map: this.bake(renderer, k), color: 0xffffff, alphaTest: .3 }, 'leaffar'); k.farG = this.cross(k); k.near = [new THREE.InstancedMesh(k.leaf, k.lm, this.cap), new THREE.InstancedMesh(k.wood, k.wm, this.cap)]; for (const m of k.near) { m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.layers.set(3); m.setColorAt(0, new THREE.Color()); scene.add(m); } }
+    for (const k of this.k) { k.far = S({ map: this.bake(renderer, k), color: 0xffffff, alphaTest: .3 }, 'leaffar'); k.farG = this.cross(k); k.near = [new THREE.InstancedMesh(k.leaf, k.lm, most), new THREE.InstancedMesh(k.wood, k.wm, most)]; for (const m of k.near) { m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.layers.set(3); m.setColorAt(0, new THREE.Color()); scene.add(m); } }
     for (const key in tiles) { const l = tiles[key], k = this.k[+key.at(-1)], im = new THREE.InstancedMesh(k.farG, k.far, l.length); l.forEach((t, i) => { im.setMatrixAt(i, t.m); im.setColorAt(i, t.c); }); im.castShadow = true; /* eigene Kreuzflächen würden harte Schattenkanten werfen */ im.computeBoundingSphere(); scene.add(im); }
   }
   // Baum von der Seite in eine Textur rendern (nur Farbe und Verschattung, Licht kommt später)
