@@ -5,19 +5,10 @@ import { reflective } from './gfx.js';
 import { joinGeo } from './carshape.js';
 import { skin, shared } from './parts.js';
 import { livery, mount, glossy } from './detail.js';
+import { read } from './models.js';
 let G = null, going = null;
 export const aventadorReady = () => !!G;
-export const loadAventador = () => going ??= fetch('./models/aventador.bin?v=1').then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).then(b => G = read(b)).catch(e => { going = null; throw e; });
-// Aufbau: Länge und JSON-Verzeichnis, dann je Teil Orte (uint16), UV (uint16), Dreiecke (uint16), Normalen (int8)
-function read(b) {
-  const n = new DataView(b).getUint32(0, true), dir = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), out = {}; let o = 4 + n;
-  for (const [name, nv, ni, lo, s, u0, us] of dir) {
-    const p = new Uint16Array(b, o, nv * 3), t = new Uint16Array(b, o + nv * 6, nv * 2), ix = new Uint16Array(b, o + nv * 10, ni), m = new Int8Array(b, o + nv * 10 + ni * 2, nv * 3), g = new THREE.BufferGeometry(); o += nv * 13 + ni * 2; o += -(o - 4 - n) & 3;
-    g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(p, (v, i) => lo[i % 3] + v / 65535 * s[i % 3]), 3)); g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(t, (v, i) => u0[i % 2] + v / 65535 * us[i % 2]), 2)); g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(m, v => v / 127), 3)); g.setIndex(new THREE.BufferAttribute(ix, 1));
-    const [part, mat] = name.split('/'); (out[part] ??= {})[mat] = g;
-  }
-  return out;
-}
+export const loadAventador = () => going ??= fetch('./models/aventador.bin?v=1').then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).then(b => { const g = read(b), out = {}; for (const k in g) { const [part, mat] = k.split('/'); (out[part] ??= {})[mat] = g[k]; } return G = out; }).catch(e => { going = null; throw e; });
 const PARTS = { MattePaint: 'paint', 'Car Paint': 'paint', MattePlastic: 'plastic', Glass: 'glass', Grill: 'mesh', CarbonFibre: 'carbon', Chrome_Glossy: 'trim', BrushedMetal: 'steel', Trans: 'lens2', Light: 'lamp', 'Neon Light': 'tail', Logo: 'badge', Plate: 'plastic' };
 const group = (part, map) => { const l = {}; for (const k in G[part]) (l[map[k]] ??= []).push(G[part][k]); return Object.fromEntries(Object.entries(l).map(([k, a]) => [k, joinGeo(a)])); };
 const M = (color, rough, metal, o) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, side: THREE.DoubleSide, ...o });
