@@ -17,7 +17,7 @@ import { compile } from './pbr.js';
 import { UltraPost } from './ultra.js';
 import { UltraFx } from './ultrafx.js';
 import { RearView } from './rearview.js';
-import { BENCH, runBench } from './bench.js';
+import { BENCH, runBench, without } from './bench.js';
 import { Net, cleanCode } from './net.js';
 import { TRACKS, TRACK, WORLD, OPEN, NIGHT, cleanTrack, trackById } from './tracks.js';
 import { buildMap } from './map.js';
@@ -99,7 +99,7 @@ function applyWeather(type) {
 }
 let cubeAll = true, plantAll = true, ultra = null, tierDone = -1;
 // Grafikstufe anwenden: Schatten, Effekte, Auflösung und Nachbearbeitung
-function applyTier(q) { quality = q; if (tierDone === q) return; if (tierDone === 3) ultra?.release(); tierDone = q; cubeAll = plantAll = true; world.tier(q); ufx.tier(q > 2); if (q > 2) ultra ??= new UltraPost(renderer, world.light.air); }
+function applyTier(q) { quality = q; if (tierDone === q) return; if (tierDone === 3) ultra?.release(); tierDone = q; cubeAll = plantAll = true; world.tier(q); ufx.tier(q > 2); U.uFlake.value = q > 1 && !without('flakes') ? 1 : 0; if (q > 2) ultra ??= new UltraPost(renderer, world.light.air); }
 function setup() {
   shop = null; $('shop').hidden = true; if (OPEN && !event) return setupRoam();
   applyWeather(race ? race.weather : conf().weather);

@@ -53,13 +53,13 @@ const kinds = {}, kind = id => kinds[id] ??= BODIES[id] ? farCar(BODIES[id]) : {
 // Blinker: Leuchten vorn, hinten und an den Spiegeln, je Seite ein Netz
 const amberM = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, .62, .005) }), amberG = {};
 const amber = (id, pts) => amberG[id] ??= [1, -1].map(s => { const b = BODIES[id], [hx, hy, hz] = pts.head, [tx, ty, tz] = pts.tail, C = b && shape(b).C, l = [box(.2, .035, .05, s * hx, hy - .1, hz - .03), box(.2, .05, .05, s * tx, ty - .02, tz + .03)]; if (C) l.push(box(.12, .022, .02, s * 1.02, C.belt + .1, C.f - .335)); else l.push(box(.04, .06, .2, s * .98, hy, 0)); return joinGeo(l.map(g => g.toNonIndexed())); });
-// Oberflächen aus der Lackierwerkstatt: Glanz, Metallic, Matt, Chrom. [Rauheit, Metall, Klarlack]
-export const FINISH = [['Glanz', null], ['Metallic', [.3, .78, 1]], ['Matt', [.72, .25, .02]], ['Chrom', [.07, 1, 1]]];
+// Oberflächen aus der Lackierwerkstatt: Glanz, Metallic, Matt, Chrom. [Rauheit, Metall, Klarlack]; FLAKE: Stärke der Metallic-Flakes dazu
+export const FINISH = [['Glanz', null], ['Metallic', [.3, .78, 1]], ['Matt', [.72, .25, .02]], ['Chrom', [.07, 1, 1]]], FLAKE = [.35, 1, 0, 0], WHITE = new THREE.Color(1, 1, 1);
 const shadowM = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
 export function makeCar(color, accent, num, id = 'm2') {
   const root = new THREE.Group(), shell = new THREE.Group(); root.add(shell);
   const nt = document.createElement('canvas'); nt.width = 512; nt.height = 256; { const g = nt.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 512, 256); g.fillStyle = '#fff'; g.font = 'italic 900 236px Saira, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(num, 246, 136, 470); }
-  const nTex = new THREE.CanvasTexture(nt); nTex.anisotropy = 8; const wear = { uNum: { value: nTex }, uDim: { value: new THREE.Vector4() }, uEx: { value: new THREE.Vector4() } };
+  const nTex = new THREE.CanvasTexture(nt); nTex.anisotropy = 8; const wear = { uNum: { value: nTex }, uDim: { value: new THREE.Vector4() }, uEx: { value: new THREE.Vector4() }, uFlk: { value: new THREE.Vector4() } };
   const paint = skin(new THREE.MeshPhysicalMaterial({ color, roughness: .36, metalness: .35, clearcoat: 1, clearcoatRoughness: .05, side: THREE.DoubleSide }), 'farpaint', { base: '.06', strength: '.9', wear }), acc = M(accent, .4, .1, { side: THREE.DoubleSide });
   const plate = M(0xffffff, .5, 0), wheels = [0, 1, 2, 3].map(i => { const st = new THREE.Group(), sp = new THREE.Group(); st.position.set(i % 2 ? -.82 : .82, SPEC.R, 1); st.add(sp); root.add(st); return { st, sp }; });
   const ind = [0, 1].map(() => { const m = new THREE.Mesh(amberG.x, amberM); m.visible = false; return m; }); let hi = null, near = false, far = [], casts = [], id0 = null;
@@ -67,7 +67,7 @@ export function makeCar(color, accent, num, id = 'm2') {
   const view = { wear, root, shell, wheels, paint, acc, tailM: [], lampM: [], pts: null,
     // Lack: Farbe, Zweitfarbe, Oberfläche. Gilt auch für das Nahmodell, sobald es entsteht
     lack(c, a, f = 0) { paint.color.set(c); acc.color.set(a); view.fin = f; view.coat(); },
-    coat() { const F = FINISH[view.fin ?? 0]?.[1], l = new Set([paint]); for (const o of hi ?? []) o.traverse(m => m.material?.color === paint.color && l.add(m.material)); for (const m of l) { const d = m.userData.coat ??= [m.roughness, m.metalness, m.clearcoat]; [m.roughness, m.metalness, m.clearcoat] = F ?? d; } },
+    coat() { const k = paint.color.clone().lerp(WHITE, .45); wear.uFlk.value.set(k.r, k.g, k.b, FLAKE[view.fin ?? 0] ?? 0); const F = FINISH[view.fin ?? 0]?.[1], l = new Set([paint]); for (const o of hi ?? []) o.traverse(m => m.material?.color === paint.color && l.add(m.material)); for (const m of l) { const d = m.userData.coat ??= [m.roughness, m.metalness, m.clearcoat]; [m.roughness, m.metalness, m.clearcoat] = F ?? d; } },
     // s: 0 aus, 1 links, -1 rechts, 2 Warnblinker; on: gerade hell
     blink(s, on) { ind.forEach((m, i) => m.visible = on && (s === 2 || s === (i ? -1 : 1))); },
     // Bauart wechseln: Hülle und Räder neu bestücken, Gruppen und Lack bleiben
@@ -82,7 +82,7 @@ export function makeCar(color, accent, num, id = 'm2') {
     // Detailstufe: wird vor jedem Durchgang (Hauptbild, Spiegel, Würfelkarte) gesetzt
     setNear(on) { if (on === near) return; near = on; if (on && !hi) { const h = BODIES[id0] ? makeHi(view, BODIES[id0], plate) : hiBurger(view, plate); hi = h.list; view.tailM.push(h.tailE); view.coat(); } show(); },
     get near() { return near; } };
-  view.model(id); return view;
+  view.model(id); view.coat(); return view;
 }
 export function ghostCar() {
   const m = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .28, depthWrite: false }), g = new THREE.Group();
