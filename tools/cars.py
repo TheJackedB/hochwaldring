@@ -13,6 +13,12 @@ CARS = {
   'gtr': dict(a=1.40, wb=2.78, tyre=r'^tyre', budget=40000, slots=[
     (r'^02_-_Default|^Merged|SKIN', 'paint'), (r'Red_Glass', 'tail'), (r'glass|Glass', 'glass'), (r'Brake_Caliper', 'cal'), (r'Disc', 'discA'),
     (r'^EXT_RIM', 'rimA'), (r'carbon|Carbon', 'carbon'), (r'Chrom|chrome|Metal|exhaust', 'trim'), (r'tspec_flat_color_env', 'lens2'), (r'.', 'plastic')]),
+  'm4': dict(a=1.44, wb=2.84, tyre=r'^Material\.024$', budget=30000, slots=[
+    (r'^Material\.001$', 'paint'), (r'^Material$', 'glass'), (r'^Material\.(016|015)$', 'lamp'), (r'^Material\.(018|020|022|023)$', 'tail'),
+    (r'^Material\.(002|004|017)$', 'carbon'), (r'^Material\.011$', 'steel'), (r'^Material\.(003|009)$', 'trim'), (r'.', 'plastic')]),
+  'c63': dict(a=1.38, wb=2.80, tyre=r'^tire', budget=30000, slots=[
+    (r'^body$', 'paint'), (r'^d_glass$', 'glass'), (r'^(blue_glass|lights)$', 'lamp'), (r'^glass$', 'lens2'), (r'^(r_glass|r_lights|d_red)$', 'tail'),
+    (r'^carbon$', 'carbon'), (r'^silver', 'steel'), (r'^chrome$', 'trim'), (r'^logo$', 'badge'), (r'^brakes_amg$', 'cal'), (r'^brakes3$', 'discA'), (r'.', 'plastic')]),
 }
 cid, src, dst = sys.argv[-3:]; C = CARS[cid]
 bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=src)
@@ -48,6 +54,7 @@ wheels = [(fc, np.ptp(F[:, 1]) / 2, F[:, 0].min() - mid[0]), (rc, np.ptp(Rr[:, 1
 isw = [(np.hypot(P[..., 1] - c[1], P[..., 2] - c[2]) < r * 1.015).all(1) & (np.abs(P[..., 0] - mid[0]) > xin * .94).all(1) for c, r, xin in wheels]
 slot = np.array([next(s for rx, s in C['slots'] if re.search(rx, m)) for m in M])
 slot[(slot == 'tail') & (P[..., 2].mean(1) > 0)] = 'lamp'      # rote Leuchten vorn sind Scheinwerfer
+if cid == 'c63': slot[(slot == 'lens2') & (np.abs(P[..., 0].mean(1)) < .25)] = 'plastic'     # Radarkappe im Grill, sonst weißer Fleck
 isty = np.array([bool(re.search(C['tyre'], m)) for m in M]); slot[isty] = 'rubber'
 def decimate(p, n, target):
     bm = bmesh.new(); V = p.reshape(-1, 3); u, ix = np.unique(np.round(V, 4), axis=0, return_inverse=True); ix = ix.reshape(-1, 3)
@@ -97,7 +104,7 @@ print('META', cid, json.dumps(dict(min=B.min(0).round(2).tolist(), max=B.max(0).
 head, blob = [], b''
 for k, (p, n) in parts.items():
     if not len(p): continue
-    lo, hi = p.min(0), p.max(0); s = np.maximum(hi - lo, 1e-6); q = np.round((p - lo) / s * 65535).astype('<u2'); nn = np.round(np.clip(n, -1, 1) * 127).astype('i1')
+    lo, hi = p.min(0), p.max(0); s = np.maximum(hi - lo, 1e-6); q = (np.round((p - lo) / s * 4095) * 16).astype('<u2'); nn = (np.round(np.clip(n, -1, 1) * 31) * 4).astype('i1')     # gröber = packt besser, Fehler unter 1,5 mm
     rec = np.concatenate([q.view('u1').reshape(-1, 6), nn.view('u1')], 1); un, ix = np.unique(rec, axis=0, return_inverse=True); ix = ix.reshape(-1)
     assert len(un) < 65536, k
     head.append([k, len(un), len(ix), [round(float(v), 5) for v in lo], [round(float(v), 5) for v in s], [0, 0], [1, 1]])

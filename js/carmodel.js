@@ -53,11 +53,11 @@ function farCar(d) {
 const kinds = {}, kind = id => MODELS[id] && !modelReady(id) ? kind('m2') : kinds[id] ??= MODELS[id] ? farModel(id) : BODIES[id] ? farCar(BODIES[id]) : { ...farBurger(), pts: burgerPts, plate: BURGER_PLATE };
 // Blinker: Leuchten vorn, hinten und an den Spiegeln, je Seite ein Netz
 const amberM = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, .62, .005) }), amberG = {};
-const amber = (id, pts) => amberG[id] ??= [1, -1].map(s => { const b = BODIES[id], [hx, hy, hz] = pts.head, [tx, ty, tz] = pts.tail, C = b && shape(b).C, l = [box(.2, .035, .05, s * hx, hy - .1, hz - .03), box(.2, .05, .05, s * tx, ty - .02, tz + .03)]; if (C) l.push(box(.12, .022, .02, s * 1.02, C.belt + .1, C.f - .335)); else l.push(box(.04, .06, .2, s * .98, hy, 0)); return joinGeo(l.map(g => g.toNonIndexed())); });
+const amber = (id, pts) => amberG[id] ??= [1, -1].map(s => { const b = MODELS[id] ? null : BODIES[id], [hx, hy, hz] = pts.head, [tx, ty, tz] = pts.tail, C = b && shape(b).C, l = [box(.2, .035, .05, s * hx, hy - .1, hz - .03), box(.2, .05, .05, s * tx, ty - .02, tz + .03)]; if (C) l.push(box(.12, .022, .02, s * 1.02, C.belt + .1, C.f - .335)); else l.push(box(.04, .06, .2, s * .98, hy, 0)); return joinGeo(l.map(g => g.toNonIndexed())); });
 // Oberflächen aus der Lackierwerkstatt: Glanz, Metallic, Matt, Chrom. [Rauheit, Metall, Klarlack]; FLAKE: Stärke der Metallic-Flakes dazu
 export const FINISH = [['Glanz', null], ['Metallic', [.3, .78, 1]], ['Matt', [.72, .25, .02]], ['Chrom', [.07, 1, 1]]], FLAKE = [.35, 1, 0, 0], WHITE = new THREE.Color(1, 1, 1);
 // Tieferlegung in Metern je Auto: nur die Karosserie sinkt, die Räder bleiben auf der Straße
-export const DROP = { m2: .045, m4: .045, c63: .045, supra: .025, gtr: .055, gt3: .1, burger: .035, lambo: .065 };
+export const DROP = { m2: .045, m4: .06, c63: .06, supra: .025, gtr: .055, gt3: .1, burger: .035, lambo: .065 };
 const shadowM = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
 export function makeCar(color, accent, num, id = 'm2') {
   const root = new THREE.Group(), shell = new THREE.Group(); root.add(shell);

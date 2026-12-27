@@ -6,11 +6,13 @@ import { joinGeo } from './carshape.js';
 import { skin, shared } from './parts.js';
 import { livery, mount, glossy } from './detail.js';
 import { read } from './models.js';
-// Autos mit fertigem Modell. Lamborghini: siehe oben. GT3 RS, Supra, GT-R: Sketchfab, CC BY 4.0, umgewandelt mit tools/cars.py (Quellen: textures/README.md)
+// Autos mit fertigem Modell. Lamborghini: siehe oben. M4, C63, GT3 RS, Supra, GT-R: Sketchfab, CC BY 4.0, umgewandelt mit tools/cars.py (Quellen: textures/README.md)
 const CC = (name, url, by) => `3D-Modell: „<a href="${url}" target="_blank" rel="noopener">${name}</a>“ von ${by}, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC-BY 4.0</a>, bearbeitet.`;
 const def = (file, tag, Z1, head, tail, ex, plate, credit) => ({ file, tag, Z1, exhaust: [[ex[0], ex[1]]], plate, credit, pts: { head, tail, ex: [[ex[0], ex[1], ex[2]], [-ex[0], ex[1], ex[2]]] } });
 export const MODELS = {
   lambo: def('aventador', 'LP', 2.14, [.62, .56, 2.3], [.62, .76, -2.02], [.11, .25, -2.12], [.625, -2.1], CC('Lamborghini Aventador (For games)', 'https://blendswap.com/blend/16710', 'shadewar')),
+  m4: def('m4', 'M4', 2.3, [.67, .67, 2.19], [.7, .85, -2.36], [.36, .32, -2.42], [.8, -2.4], CC('BMW M4 G82 Coupe', 'https://sketchfab.com/3d-models/bmw-m4-g82-coupe-free-high-detail-8704e302e4214c849bc607edb294be8a', 'Sloftm_Carz')),
+  c63: def('c63', 'C63', 2.2, [.63, .63, 1.99], [.6, .8, -2.34], [.62, .33, -2.38], [.55, -2.4], CC('Mercedes C63 S AMG Coupe 2019', 'https://sketchfab.com/3d-models/mercedes-c63-s-amg-coupe-2019-524d8a551bcd4352b390fd287d861b8b', 'Nieve5677')),
   gt3: def('gt3', 'GT3 RS', 2.11, [.43, .77, 2.33], [.65, .81, -2], [.07, .36, -2.1], [.55, -2.13], CC('Porsche 911 Gt3 Rs', 'https://sketchfab.com/3d-models/porsche-911-gt3-rs-73a595bff7d5498fa1891c4a78787d26', 'musiss')),
   supra: def('supra', 'SUPRA', 2.27, [.58, .55, 2.25], [.49, .76, -2.2], [.5, .2, -2.24], [.55, -2.28], CC('Toyota Supra', 'https://sketchfab.com/3d-models/toyota-supra-061b36cc2d8c42d6b8e55c2b4ebf1978', 'Ai 3D Designs')),
   gtr: def('gtr', 'GT-R', 2.43, [.62, .68, 2.3], [.59, .8, -2.27], [.6, .3, -2.4], [.56, -2.46], CC('nissan_gt-r35_rocket_bunny', 'https://sketchfab.com/3d-models/nissan-gt-r35-rocket-bunny-3e27164c455646ec8c2ed8039963661c', 'Harlan9962')),

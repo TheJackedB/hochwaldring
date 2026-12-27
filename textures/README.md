@@ -12,8 +12,10 @@ Alles hier und in `models/` ist CC0 (gemeinfrei, keine Namensnennung nötig), au
 
 Schnee, Asphalt und blankes Metall rechnet weiterhin `js/pbr.js`. Fehlt eine Datei, bleibt die gerechnete Fassung stehen.
 
-## Automodelle (models/gt3.bin, supra.bin, gtr.bin)
+## Automodelle (models/m4.bin, c63.bin, gt3.bin, supra.bin, gtr.bin)
 Alle CC BY 4.0, von Sketchfab, verkleinert, neu eingefärbt und umgewandelt mit `tools/cars.py`:
+- „BMW M4 G82 Coupe ( Free + High-Detail )“ von Sloftm_Carz: https://sketchfab.com/3d-models/bmw-m4-g82-coupe-free-high-detail-8704e302e4214c849bc607edb294be8a
+- „Mercedes C63 S AMG Coupe 2019“ von Nieve5677: https://sketchfab.com/3d-models/mercedes-c63-s-amg-coupe-2019-524d8a551bcd4352b390fd287d861b8b
 - „Porsche 911 Gt3 Rs“ von musiss: https://sketchfab.com/3d-models/porsche-911-gt3-rs-73a595bff7d5498fa1891c4a78787d26
 - „Toyota Supra“ von Ai 3D Designs: https://sketchfab.com/3d-models/toyota-supra-061b36cc2d8c42d6b8e55c2b4ebf1978
 - „nissan_gt-r35_rocket_bunny“ von Harlan9962: https://sketchfab.com/3d-models/nissan-gt-r35-rocket-bunny-3e27164c455646ec8c2ed8039963661c
