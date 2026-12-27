@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.module.js';
 import { Batch, at, box, MET, CON, W } from './props.js';
 import { patch } from './gfx.js';
 import { CITY } from './map.js';
+import { FLAT } from './street.js';
 // Umlauf in Sekunden: Grün, Gelb, alles Rot; danach dasselbe für die Querrichtung
 export const GREEN = 13, AMBER = 2, HALF = 17, CYCLE = HALF * 2, STOP = 15.8;
 export const phase = t => { t = ((t % CYCLE) + CYCLE) % CYCLE; return t < GREEN ? 'g' : t < GREEN + AMBER ? 'y' : t > CYCLE - 1.2 ? 'a' : 'r'; }; // a = Rot-Gelb
@@ -25,7 +26,7 @@ export class Signals {
     for (const l of groups) { const m = new THREE.InstancedMesh(geo, parts, l.length); l.forEach((a, i) => m.setMatrixAt(i, F(a))); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); const g = disc.clone(), n = l.length * lit.length, sg = new Float32Array(n * 2), q = new THREE.InstancedMesh(g, lm, n); let i = 0; for (const a of l) for (const [M4, k] of lit) { q.setMatrixAt(i, m4.multiplyMatrices(F(a), M4)); const own = k < 3 ? a.x : k < 10 ? a.x : !a.x; sg.set([k > 9 ? k - 10 : k, a.o + (own ? 0 : HALF)], i++ * 2); } g.setAttribute('sg', new THREE.InstancedBufferAttribute(sg, 2)); q.computeBoundingSphere(); scene.add(q); this.meshes.push(m, q); }
     for (const a of arms) M.block({ x: a.n.x + a.dx * 13.1 + a.dz * 7.9, z: a.n.z + a.dz * 13.1 - a.dx * 7.9, r: .12 }, 4);
     // Zebrastreifen und Haltelinien
-    const pos = [], quad = (a, l0, l1, w0, w1) => { const P = (l, w) => [a.n.x + a.dx * l + a.dz * w, a.n.y + .022, a.n.z + a.dz * l - a.dx * w], q = [P(l0, w0), P(l0, w1), P(l1, w1), P(l1, w0)]; for (const i of [0, 2, 1, 0, 3, 2]) pos.push(...q[i]); }; for (const a of arms) { for (let w = -6.4; w < 6.3; w += 1.1) quad(a, 8, 11.4, w, w + .55); quad(a, 12.9, 13.35, .15, 6.6); }
+    const pos = [], quad = (a, l0, l1, w0, w1) => { const P = (l, w) => [a.n.x + a.dx * l + a.dz * w, a.n.y + FLAT + .022, a.n.z + a.dz * l - a.dx * w], q = [P(l0, w0), P(l0, w1), P(l1, w1), P(l1, w0)]; for (const i of [0, 2, 1, 0, 3, 2]) pos.push(...q[i]); }; for (const a of arms) { for (let w = -6.4; w < 6.3; w += 1.1) quad(a, 8, 11.4, w, w + .55); quad(a, 12.9, 13.35, .15, 6.6); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((_, i) => i % 3 === 1 ? 1 : 0), 3)); const z = new THREE.Mesh(g, patch(new THREE.MeshStandardMaterial({ color: 0xc4c4bd, roughness: .8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -10 }))); z.receiveShadow = true; z.layers.set(1); scene.add(z);
   }
   has(id) { return this.at.has(id); }

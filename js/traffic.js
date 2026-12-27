@@ -36,7 +36,7 @@ export class Traffic {
   pose(e, s, dir, lat) { const f = clamp(s / e.ds, 0, e.n - 1.001), i = Math.floor(f), u = f - i, m = a => a[i] + (a[i + 1] - a[i]) * u, tx = m(e.tx), tz = m(e.tz); return { x: m(e.x) + tz * lat, z: m(e.z) - tx * lat, y: m(e.y), yaw: Math.atan2(tx * dir, tz * dir), tx: tx * dir, tz: tz * dir }; }
   spawn(o, me, first) {
     const pieces = this.near(me, first ? 60 : 280, 650); if (!pieces.length) return; const p = pieces[this.r() * pieces.length | 0], e = p.e; if (!e.v) return; const s = (p.a + (p.b - p.a) * this.r()) * e.ds; if (s < 25 || s > e.L - 25) return; const dir = this.r() > .5 ? 1 : -1; Object.assign(o, { e, dir, s, fast: this.r() > .6, mode: 'road', v: e.v * .8, k0: .85 + this.r() * .3, prev: null, lim: e.v, hit: false, miss: 0, next: null, sig: 0 });
-    const q = this.pose(e, s, dir, this.lat(o)); if (Math.hypot(q.x - me.x, q.z - me.z) < (first ? 60 : 250) || this.items.some(b => b !== o && b.mode !== 'off' && Math.hypot(b.car.x - q.x, b.car.z - q.z) < 22)) { o.mode = 'off'; return; } o.car.place(q.x, q.z, q.yaw, o.v); o.y = q.y;
+    const q = this.pose(e, s, dir, this.lat(o)); if (Math.hypot(q.x - me.x, q.z - me.z) < (first ? 60 : 250) || this.items.some(b => b !== o && b.mode !== 'off' && Math.hypot(b.car.x - q.x, b.car.z - q.z) < 22)) { o.mode = 'off'; return; } o.car.place(q.x, q.z, q.yaw, o.v); o.y = q.y + this.M.street.deck(q.x, q.z);
   }
   near(me, a, b) { return this.pieces.filter(p => { const d = Math.hypot(p.x - me.x, p.z - me.z); return d > a && d < b; }); }
   // Am Straßenende: zufällige Weiterfahrt, geradeaus bevorzugt; Bogen durch die Kreuzung
@@ -52,7 +52,7 @@ export class Traffic {
     if (this.tick % 30 === 0) for (const [i, o] of items.entries()) { if (o.mode === 'off') { if (i < (this.M.town(me.x, me.z) > .5 ? 34 : 18)) this.spawn(o, me, this.first); continue; } const d = Math.hypot(o.car.x - me.x, o.car.z - me.z); if (d > 760 || (o.mode === 'free' && o.t > 6 && d > 140)) o.mode = 'off'; } if (this.tick % 240 === 0) this.first = false;
     for (const o of items) {
       if (o.mode === 'off') continue; const c = o.car; o.prev = [c.x, c.z, c.yaw, o.y];
-      if (o.mode === 'free') { o.t += dt; const v = Math.hypot(c.vx, c.vz), f = Math.max(0, 1 - 6.5 * dt / Math.max(v, .1)); c.vx *= f; c.vz *= f; c.r *= 1 - 1.6 * dt; c.x += c.vx * dt; c.z += c.vz * dt; c.yaw += c.r * dt; o.y += (this.M.land(c.x, c.z) - o.y) * Math.min(1, dt * 12); }
+      if (o.mode === 'free') { o.t += dt; const v = Math.hypot(c.vx, c.vz), f = Math.max(0, 1 - 6.5 * dt / Math.max(v, .1)); c.vx *= f; c.vz *= f; c.r *= 1 - 1.6 * dt; c.x += c.vx * dt; c.z += c.vz * dt; c.yaw += c.r * dt; o.y += (this.M.deck(c.x, c.z) - o.y) * Math.min(1, dt * 12); }
       else {
         if (slow) { const i = clamp(Math.round(o.s / o.e.ds) + o.dir * Math.ceil(o.v * .9 / o.e.ds), 0, o.e.n - 1); o.want = o.mode === 'turn' ? o.lim : Math.min(o.e.v * o.k0, Math.sqrt(3 / Math.max(1e-4, Math.abs(o.e.k[i])))); if (o.mode === 'road') { const rest = (o.dir > 0 ? o.e.L - o.s : o.s), n = o.dir > 0 ? o.e.b : o.e.a; if (rest < 60 && !o.next && n.out.length > 2) this.pick(o); if (n.out.length > 2) o.want = Math.min(o.want, Math.sqrt(81 + 2 * 2.6 * Math.max(0, rest - 14)));
             // Ampel: vor der Haltelinie stehen, bei Gelb nur weiter, wenn Bremsen nicht mehr reicht
@@ -61,7 +61,7 @@ export class Traffic {
         const w = o.want ?? o.v; o.v += clamp(w - o.v, -6.5 * dt, 2.2 * dt); let p;
         if (o.mode === 'turn') { o.bs += o.v * dt; const t = Math.min(1, o.bs / o.bl), u = 1 - t, B = o.bez, g = j => u * u * u * B[0][j] + 3 * u * u * t * B[1][j] + 3 * u * t * t * B[2][j] + t * t * t * B[3][j], h = j => 3 * u * u * (B[1][j] - B[0][j]) + 6 * u * t * (B[2][j] - B[1][j]) + 3 * t * t * (B[3][j] - B[2][j]); p = { x: g(0), z: g(1), y: o.y0 + (o.y1 - o.y0) * t, yaw: Math.atan2(h(0), h(1)) }; if (t >= 1) { o.mode = 'road'; o.sig = 0; } }
         else { o.s += o.dir * o.v * dt; const n = o.dir > 0 ? o.e.b : o.e.a; p = this.pose(o.e, o.s, o.dir, this.lat(o)); if ((o.dir > 0 ? o.e.L - o.s : o.s) < this.gap(o.e, n)) this.turn(o); }
-        c.x = p.x; c.z = p.z; c.yaw = p.yaw; o.y = p.y; c.vx = Math.sin(p.yaw) * o.v; c.vz = Math.cos(p.yaw) * o.v; c.r = 0; c.u = o.v; c.rpm = 1500 + o.v * 60; c.thr = .3;
+        c.x = p.x; c.z = p.z; c.yaw = p.yaw; o.y = p.y + this.M.street.deck(p.x, p.z); c.vx = Math.sin(p.yaw) * o.v; c.vz = Math.cos(p.yaw) * o.v; c.r = 0; c.u = o.v; c.rpm = 1500 + o.v * 60; c.thr = .3;
       }
       if (Math.abs(c.x - me.x) + Math.abs(c.z - me.z) < 9 && !me.air) { const h = collide(me, c); if (h > .6) { this.crash = h; if (o.mode !== 'free') { o.mode = 'free'; o.t = 0; } } }
     }
@@ -69,7 +69,7 @@ export class Traffic {
   // Knapp vorbei mit hohem Tempounterschied; je Auto einmal
   misses(me) { let n = 0; if (me.speed > 16) for (const o of this.items) { if (o.mode === 'off' || o.mode === 'free') continue; const d = Math.hypot(o.car.x - me.x, o.car.z - me.z); if (d < 3.6 && !o.miss && Math.hypot(o.car.vx - me.vx, o.car.vz - me.vz) > 9) { o.miss = 1; n++; } else if (d > 40) o.miss = 0; } return n; }
   draw(f) {
-    const n = [0, 0, 0], lit = performance.now() % 700 < 380; let na = 0; if (this.on) for (const o of this.items) { if (o.mode === 'off') continue; const c = o.car, p = o.prev ?? [c.x, c.z, c.yaw, o.y], yaw = p[2] + wrap(c.yaw - p[2]) * f, x = p[0] + (c.x - p[0]) * f, z = p[1] + (c.z - p[1]) * f, y = p[3] + (o.y - p[3]) * f; if (!o.g || this.tick % 6 === 0) { const s = 1.6; o.g = Math.atan2(this.M.land(x - Math.sin(yaw) * s, z - Math.cos(yaw) * s) - this.M.land(x + Math.sin(yaw) * s, z + Math.cos(yaw) * s), 2 * s); }
+    const n = [0, 0, 0], lit = performance.now() % 700 < 380; let na = 0; if (this.on) for (const o of this.items) { if (o.mode === 'off') continue; const c = o.car, p = o.prev ?? [c.x, c.z, c.yaw, o.y], yaw = p[2] + wrap(c.yaw - p[2]) * f, x = p[0] + (c.x - p[0]) * f, z = p[1] + (c.z - p[1]) * f, y = p[3] + (o.y - p[3]) * f; if (!o.g || this.tick % 6 === 0) { const s = 1.6; o.g = Math.atan2(this.M.deck(x - Math.sin(yaw) * s, z - Math.cos(yaw) * s) - this.M.deck(x + Math.sin(yaw) * s, z + Math.cos(yaw) * s), 2 * s); }
       o.tilt = (o.tilt ?? 0) + (o.g - (o.tilt ?? 0)) * .2; this.m4.compose(this.p.set(x, y, z), this.q.setFromEuler(this.eu.set(o.tilt, yaw, 0)), this.one); const k = this.nets[o.k], i = n[o.k]++; k[0].setMatrixAt(i, this.m4); k[1].setMatrixAt(i, this.m4); k[0].setColorAt(i, o.col); if (o.sig && lit && o.mode !== 'free') { const F = FORMS[o.k]; for (const q of [1, -1]) this.amb.setMatrixAt(na++, this.off4.makeTranslation(o.sig * (F.w / 2 - .12), .56, q * (F.L / 2 + .06)).premultiply(this.m4)); } }
     this.amb.count = na; this.amb.visible = na > 0; this.amb.instanceMatrix.needsUpdate = true;
     this.nets.forEach((p, k) => { for (const m of p) { m.count = n[k]; m.visible = n[k] > 0; m.instanceMatrix.needsUpdate = true; if (m === p[0]) m.instanceColor.needsUpdate = true; } });

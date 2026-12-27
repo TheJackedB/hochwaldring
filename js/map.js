@@ -98,7 +98,7 @@ function network() {
 }
 // ---------- Nachschlagen: je Feld die Straßenstücke in der Nähe
 const CELL = 64, REACH = 120, key = (i, j) => (i + 512) * 1024 + j + 512;
-export function buildMap() {
+export function buildMap(makeStreet) {
   const { nodes, edges } = network(), wide = new Map(), slim = new Map(), put = (m, k, v) => { const l = m.get(k); if (l) l.push(v); else m.set(k, [v]); };
   // Je Stück: x, z, tx, tz, y, Steigung, halbe Länge, halbe Breite
   const segs = [], seg = []; for (const e of edges) { const st = e.kind === 'city' ? 6 : 2; for (let i = 0; i < e.n; i += st) { const j = Math.min(e.n - 1, i + st), u = Math.max(0, i - (st >> 1)), v = Math.min(e.n - 1, i + (st >> 1)); segs.push(e.x[i], e.z[i], e.tx[i], e.tz[i], e.y[i], (e.y[v] - e.y[u]) / ((v - u) * e.ds), st * e.ds / 2 + .5, e.half); seg.push([e, i]); } }
@@ -142,7 +142,7 @@ export function buildMap() {
     for (const [k, l] of solid) if (l.some(o => o.off)) solid.set(k, l.filter(o => !o.off));
     const r = rng(4242); for (const e of edges) if (e.kind === 'city') for (const q of [1, -1]) {
       const P = (s, lat) => { const i = Math.round(s / e.ds); return { x: e.x[i] + e.tz[i] * lat, z: e.z[i] - e.tx[i] * lat, y: e.y[i], yaw: Math.atan2(e.tx[i], e.tz[i]) }; };
-      for (let s = 32; s < e.L - 30; s += 6.6) if (r() < .24) { const o = P(s, q * 6.15); o.k = r() * 2.3 | 0; o.v = r(); if (q > 0) o.yaw += Math.PI; if (inSite(o.x, o.z)) continue; parked.push(o); block({ x: o.x, z: o.z, w: .9, l: 2.2, c: Math.cos(o.yaw), s: Math.sin(o.yaw) }, 6); }
+      for (let s = 32; s < e.L - 30; s += 6.6) if (r() < .24) { const o = P(s, q * 6.15); o.y += M.street.deck(o.x, o.z); o.k = r() * 2.3 | 0; o.v = r(); if (q > 0) o.yaw += Math.PI; if (inSite(o.x, o.z)) continue; parked.push(o); block({ x: o.x, z: o.z, w: .9, l: 2.2, c: Math.cos(o.yaw), s: Math.sin(o.yaw) }, 6); }
       for (let s = 49; s < e.L - 40; s += 38) { const o = P(s, q * 8.1); if (inSite(o.x, o.z)) continue; const k = key(Math.floor(o.x / CELL), Math.floor(o.z / CELL)); put(street, k, { x: o.x, z: o.z, y: o.y - .1, k: 0, s: .42 + r() * .16, h: 1.15, r: r() * 6.28 }); }
     } trees.clear();
   }
@@ -177,5 +177,7 @@ export function buildMap() {
     let best = null; for (const [o, d] of [[e.b, 1], [e.a, -1]]) for (const [n, D] of [[t.a, 1], [t.b, -1]]) { const p = o === n ? [] : path(o.id, n.id); if (!p) continue; const cost = c(e, d > 0 ? e.n - 1 - i : i) + c(t, D > 0 ? j : t.n - 1 - j) + p.reduce((s, [q]) => s + c(q, q.n), 0); if (!best || cost < best.c) best = { c: cost, p: [[e, d, i, d > 0 ? e.n - 1 : 0], ...p, [t, D, D > 0 ? 0 : t.n - 1, j]] }; } return best && points(best.p);
   }
   const length = edges.reduce((s, e) => s + e.L, 0);
-  return { nodes, edges, land, out: O, road, nearest, base, woods, town, towers, houses, churches, lamps, parked, furnish, block, treesIn, solids, path, loop, guide, guideAt, length, noise, fbm };
+  const M = { nodes, edges, land, out: O, road, nearest, base, woods, town, towers, houses, churches, lamps, parked, furnish, block, treesIn, solids, path, loop, guide, guideAt, length, noise, fbm };
+  // deck: Höhe, auf der Autos und Menschen stehen. In der Stadt mit Quergefälle und Bordstein, sonst wie land
+  M.street = makeStreet(M); M.deck = (x, z) => land(x, z) + M.street.deck(x, z); return M;
 }

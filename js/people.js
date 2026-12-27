@@ -46,7 +46,7 @@ export class People {
     const r = this.r, R = first ? 12 + r() * 125 : 95 + r() * 45, w = r() * 6.283, x = me.x + Math.sin(w) * R, z = me.z + Math.cos(w) * R, S = CITY.step, u = (-x - CITY.x0) / S, v = (z - CITY.n0) / S, along = r() > .5, i = along ? Math.floor(u) : Math.round(u), j = along ? Math.round(v) : Math.floor(v); if (i < 0 || j < 0 || i >= CITY.nx || j >= CITY.ny || !this.has(i, j, along ? 1 : 0, along ? 0 : 1)) return;
     // along: Gehweg entlang x (Plan: Ost); zwischen den Ecken der Kreuzungen (i, j) und der nächsten
     const side = r() > .5 ? 1 : -1, back = r() > .5; o.i = i; o.j = j; if (along) { o.b = side; o.a = back ? -1 : 1; if (!back) o.i = i + 1; } else { o.a = side; o.b = back ? 1 : -1; if (!back) o.j = j + 1; }
-    const c = this.corner(o.i, o.j, o.a, o.b); o.jx = (r() - .5) * 2.3; o.jz = (r() - .5) * 2.3; o.ax = along; Object.assign(o, { on: true, tx: c[0], tz: c[1], x: along ? x : c[0] + o.jx, z: along ? c[1] + o.jz : z, road: false, wait: 0, look: 0, pose: 0, scare: 0, flee: 0, am: 0, mate: null }); o.yaw = Math.atan2(o.tx - o.x, o.tz - o.z); o.y = this.M.land(o.x, o.z) + .06;
+    const c = this.corner(o.i, o.j, o.a, o.b); o.jx = (r() - .5) * 2.3; o.jz = (r() - .5) * 2.3; o.ax = along; Object.assign(o, { on: true, tx: c[0], tz: c[1], x: along ? x : c[0] + o.jx, z: along ? c[1] + o.jz : z, road: false, wait: 0, look: 0, pose: 0, scare: 0, flee: 0, am: 0, mate: null }); o.yaw = Math.atan2(o.tx - o.x, o.tz - o.z); o.y = this.M.deck(o.x, o.z);
   }
   // An einer Ecke: über die Straße, sobald Grün ist, um die Ecke oder geradeaus weiter
   next(o, race) {
@@ -74,7 +74,7 @@ export class People {
       if (!hop && o.flee > 0) { o.flee -= dt; vx = o.vx * .9; vz = o.vz * .9; } o.scare = Math.max(0, o.scare - dt * 1.1);
       // Hauswand: nicht hineinlaufen
       if ((o.flee > 0 || hop) && this.wall(o.x + vx * dt * 3, o.z + vz * dt * 3)) { if (!this.wall(o.x + vx * dt * 3, o.z)) vz = 0; else if (!this.wall(o.x, o.z + vz * dt * 3)) vx = 0; else vx = vz = 0; }
-      const q = Math.min(1, dt * (hop ? 30 : 7)); o.vx += (vx - o.vx) * q; o.vz += (vz - o.vz) * q; o.x += o.vx * dt; o.z += o.vz * dt; for (const c of cars) if (!c.air && Math.abs(o.x - c.x) < 6 && Math.abs(o.z - c.z) < 6) this.push(o, c, o.x - c.x, o.z - c.z, dt); const sp = Math.hypot(o.vx, o.vz), yaw = sp > .3 ? Math.atan2(o.vx, o.vz) : o.face ?? o.yaw; o.yaw += clamp(wrap(yaw - o.yaw), -dt * 7, dt * 7); o.ph += dt * (sp > .1 ? 2 + sp * 3.1 : 1.6); o.am += (Math.min(1.5, sp / 1.35) - o.am) * Math.min(1, dt * 8);
+      const q = Math.min(1, dt * (hop ? 30 : 7)); o.vx += (vx - o.vx) * q; o.vz += (vz - o.vz) * q; o.x += o.vx * dt; o.z += o.vz * dt; o.y += (CITY.y + this.M.street.deck(o.x, o.z) - o.y) * Math.min(1, dt * 14); for (const c of cars) if (!c.air && Math.abs(o.x - c.x) < 6 && Math.abs(o.z - c.z) < 6) this.push(o, c, o.x - c.x, o.z - c.z, dt); const sp = Math.hypot(o.vx, o.vz), yaw = sp > .3 ? Math.atan2(o.vx, o.vz) : o.face ?? o.yaw; o.yaw += clamp(wrap(yaw - o.yaw), -dt * 7, dt * 7); o.ph += dt * (sp > .1 ? 2 + sp * 3.1 : 1.6); o.am += (Math.min(1.5, sp / 1.35) - o.am) * Math.min(1, dt * 8);
     }
   }
   // Letzte Sicherung: Der Umriss des Autos schiebt jeden zur Seite, niemand wird überfahren
