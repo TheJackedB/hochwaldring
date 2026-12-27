@@ -255,7 +255,7 @@ const lerpA = (a, b, f) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * f;
 function draw(c, f, dt) {
   const k = c.car, p = c.prev ?? [k.x, k.z, k.yaw, k.q.y], x = p[0] + (k.x - p[0]) * f, z = p[1] + (k.z - p[1]) * f, yaw = p[2] + (k.yaw - p[2]) * f, y = p[3] + (k.q.y - p[3]) * f, r = c.view.root; c.pos = [x, y, z, yaw];
   r.position.set(x, y, z); r.rotation.set(-Math.atan(k.gradF), yaw, Math.atan(k.gradL), 'YXZ');
-  const b = k.w.some(w => w.surf) && k.speed > 5 ? (Math.random() - .5) * .012 : 0; c.view.shell.rotation.set(k.pitch, 0, k.roll); c.view.shell.position.y = b;
+  const b = k.w.some(w => w.surf) && k.speed > 5 ? (Math.random() - .5) * .012 : 0; c.view.shell.rotation.set(k.pitch, 0, k.roll); c.view.shell.position.y = b - c.view.drop;
   k.w.forEach((w, i) => { const v = c.view.wheels[i]; v.st.rotation.y = i < 2 ? k.steer : 0; v.sp.rotation.x = w.rot; });
   c.view.blink(c.sig ?? 0, lit4()); for (const m of c.view.tailM) m.emissiveIntensity = c.brake > .05 ? 6 : clear() ? .5 : 2;
   if (!dt) return; const sy = Math.sin(yaw), cy = Math.cos(yaw), wet = wx.type === 'rain', sno = wx.type === 'snow';

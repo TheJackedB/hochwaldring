@@ -56,6 +56,8 @@ const amberM = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, .62, .0
 const amber = (id, pts) => amberG[id] ??= [1, -1].map(s => { const b = BODIES[id], [hx, hy, hz] = pts.head, [tx, ty, tz] = pts.tail, C = b && shape(b).C, l = [box(.2, .035, .05, s * hx, hy - .1, hz - .03), box(.2, .05, .05, s * tx, ty - .02, tz + .03)]; if (C) l.push(box(.12, .022, .02, s * 1.02, C.belt + .1, C.f - .335)); else l.push(box(.04, .06, .2, s * .98, hy, 0)); return joinGeo(l.map(g => g.toNonIndexed())); });
 // Oberflächen aus der Lackierwerkstatt: Glanz, Metallic, Matt, Chrom. [Rauheit, Metall, Klarlack]; FLAKE: Stärke der Metallic-Flakes dazu
 export const FINISH = [['Glanz', null], ['Metallic', [.3, .78, 1]], ['Matt', [.72, .25, .02]], ['Chrom', [.07, 1, 1]]], FLAKE = [.35, 1, 0, 0], WHITE = new THREE.Color(1, 1, 1);
+// Tieferlegung in Metern je Auto: nur die Karosserie sinkt, die Räder bleiben auf der Straße
+export const DROP = { m2: .045, m4: .045, c63: .045, supra: .025, gtr: .055, gt3: .1, burger: .035, lambo: .065 };
 const shadowM = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
 export function makeCar(color, accent, num, id = 'm2') {
   const root = new THREE.Group(), shell = new THREE.Group(); root.add(shell);
@@ -75,7 +77,7 @@ export function makeCar(color, accent, num, id = 'm2') {
     model(id) {
       // Fertige Modelle laden nach; bis dahin bleibt das bisherige Auto stehen
       view.want = id; if (MODELS[id] && !modelReady(id)) { view.ready = loadModel(id).then(() => { if (view.want === id) view.model(id); }).catch(e => console.warn('Modell nicht geladen', id, e)); if (id0) return; id = 'm2'; }
-      if (id === id0) return; id0 = view.id = id; for (const o of [...far, ...casts, ...(hi ?? [])]) o.removeFromParent(); shell.clear(); far = []; casts = []; hi = null; near = false;
+      if (id === id0) return; id0 = view.id = id; shell.position.y = -(view.drop = DROP[id] ?? 0); for (const o of [...far, ...casts, ...(hi ?? [])]) o.removeFromParent(); shell.clear(); far = []; casts = []; hi = null; near = false;
       const K = kind(id), sp = carById(id).spec, tail = K.tail(), mats = { ...K.mats, paint, acc, tail }, group = new THREE.Group(); view.pts = K.pts; { const b = MODELS[id] ?? BODIES[id], e = b?.exhaust ?? [[9, 0]], [p, q] = [e[0], e[1] ?? e[0]]; wear.uDim.value.set(sp.a, sp.b, b?.Z1 ?? 2.4, b ? 1 : 0); wear.uNew.value = MODELS[id] ? 1 : 0; wear.uEx.value.set(p[0], p[1], q[0], q[1]); } shell.add(group); far.push(group); amber(id, K.pts).forEach((g, i) => { ind[i].geometry = g; shell.add(ind[i]); });
       for (const k in K.geo) { const o = new THREE.Mesh(K.geo[k], mats[k]); o.receiveShadow = true; group.add(o); const s = new THREE.Mesh(K.geo[k], shadowM); if (['paint', 'glass', 'bun', 'patty'].includes(k)) { s.castShadow = true; shell.add(s); } } // Schatten kommt immer vom einfachen Modell
       plate.map?.dispose(); plate.map = plateTex((MODELS[id] ?? BODIES[id])?.tag.split(' ')[0] ?? 'BUN', num); plate.needsUpdate = true; const pl = new THREE.Mesh(new THREE.PlaneGeometry(.52, .11), plate); pl.position.set(0, ...K.plate); pl.rotation.y = Math.PI; group.add(pl);
