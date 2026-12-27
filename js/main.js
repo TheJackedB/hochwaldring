@@ -51,7 +51,7 @@ let quality = 2; const basePr = () => Math.min(devicePixelRatio, 2, Math.max(1, 
 let pr = basePr();
 const size = () => { renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }; addEventListener('resize', () => { pr = basePr(); size(); }); size();
 
-const set = { mode: 'race', diff: '1', laps: '3', car: 'm2', abs: true, tc: true, auto: true, steerAid: true, esp: true, blur: !matchMedia('(prefers-reduced-motion: reduce)').matches, color: 0, vol: 60, cam: 0, name: '', fill: true, mir: true, fps: true, navi: true, line: true, voice: false, hud: 100, weather: 'dry', far: 100, netkind: 'race', gfx: '2', last: 'hochwald', track: TRACK.id, ...store.get('set', {}) };
+const set = { mode: 'race', diff: '1', laps: '3', car: 'm2', abs: true, tc: true, auto: true, steerAid: true, esp: true, blur: !matchMedia('(prefers-reduced-motion: reduce)').matches, color: 0, vol: 60, mb: 50, cam: 0, name: '', fill: true, mir: true, fps: true, navi: true, line: true, voice: false, hud: 100, weather: 'dry', far: 100, netkind: 'race', gfx: '2', last: 'hochwald', track: TRACK.id, ...store.get('set', {}) };
 // Einmalig: wer schon gespielt hat, bekommt die neue höchste Stufe
 if (!set.gfxV) { if (store.get('set', null)) set.gfx = '3'; set.gfxV = 1; store.set('set', set); }
 if (!career.has(set.car)) set.car = 'm2'; let view = null;
@@ -416,6 +416,7 @@ function tags() {
 }
 // Sichtweite in Prozent
 const farUi = () => { $('far').value = set.far; $('farv').textContent = set.far + ' %'; }; set.far = clamp(Math.round((+set.far || 100) / 10) * 10, 50, 250); $('far').addEventListener('input', e => { e.stopPropagation(); set.far = +e.target.value; store.set('set', set); farUi(); world.view(set.far / 100); }); farUi();
+const mbUi = () => { $('mb').value = set.mb; $('mbv').textContent = set.mb ? set.mb + ' %' : 'aus'; }; set.mb = clamp(Math.round((+set.mb || 0) / 10) * 10, 0, 100); $('mb').addEventListener('input', e => { e.stopPropagation(); set.mb = +e.target.value; store.set('set', set); mbUi(); }); mbUi();
 // ---------- Hauptschleife
 // Rechnet das Rennen um dt weiter; online zählt die gemeinsame Uhr
 function advance(dt) {
@@ -456,8 +457,8 @@ let fS = 0, fN = 0, fM = 0; function showFps(ms) { fS += ms; fN++; fM = Math.max
 function render(dt, f = 1) { for (const c of active) draw(c, f, state === 'pause' ? 0 : dt); drawGhost(); camera(dt); if (OPEN) { roam.update(f, cam.position, !!event); padMap(); } padUi(); tags(); navi.updateLine(me.car, me.car.pace, set.line && (state === 'drive' || state === 'pause') && (mode !== 'roam' || !!roam.T && me.car.q.T === roam.T && Math.abs(me.car.q.lat) < 14 && me.car.q.s < T.L - 300)); fx.update(state === 'pause' ? 0 : dt); if (state === 'drive') hud(dt); if (state === 'result' && (resT -= dt) < 0) { resT = .5; tableRes(); }
   snd.update(me.car, mode === 'roam' ? roam.sounds(me.car) : active.slice(1).map(c => c.car), { x: cam.position.x, z: cam.position.z, rx: Math.cos(me.car.yaw), rz: -Math.sin(me.car.yaw) }, state === 'drive' || state === 'result', wx.type, wx.level, set.cam === 2); U.uTime.value = U.uSky.value.y = performance.now() / 1000 % 1000; U.uLevel.value = waterLevel(wx.type, state === 'menu' ? 70 : clock); precip.update(state === 'pause' ? 0 : dt, cam, wx.type); flames.update(state === 'pause' || state === 'menu' ? 0 : dt, active, count > 0); ufx.update(state === 'pause' ? 0 : dt, cam, active, wx.type, renderer.domElement.height); reflections();
   const mirOn = set.mir && (state === 'drive' || state === 'pause'); $('mirror').hidden = !mirOn; if (mirOn && turn % 2 === 1) rear.update(scene, me, quality); lod(cam.position); world.nearTrees(true); world.light.haze(false);
-  const amount = set.blur && running() ? clamp((me.car.speed - 17) / 60, 0, 1) * .15 : 0, drops = wx.type === 'rain' && set.cam === 2 && state !== 'menu' ? 1 : 0;
-  if (quality > 2) ultra.render(scene, cam, { amount, drops, time: U.uTime.value, sunDir: SUN, sunK: clear() ? 1 : 0, focus: state === 'menu' ? cam.position.distanceTo(me.view.root.position) : 0, wet: wx.type === 'rain' ? 1 : 0, tint: U.uSunC.value.clone().multiplyScalar(.16), far: world.light.far, scale: LEVELS[lv] });
+  const amount = set.blur && running() ? clamp((me.car.speed - 17) / 60, 0, 1) * .15 * Math.min(1, set.mb / 50) : 0, drops = wx.type === 'rain' && set.cam === 2 && state !== 'menu' ? 1 : 0;
+  if (quality > 2) ultra.render(scene, cam, { amount, drops, time: U.uTime.value, sunDir: SUN, sunK: clear() ? 1 : 0, focus: state === 'menu' ? cam.position.distanceTo(me.view.root.position) : 0, wet: wx.type === 'rain' ? 1 : 0, tint: U.uSunC.value.clone().multiplyScalar(.16), far: world.light.far, scale: LEVELS[lv], blur: { exp: set.blur && running() && !without('blur') ? set.mb / 100 * .03 : 0, dt, cut: set.cam + state, cars: [me, ...active.filter(c => c !== me && c.pos).sort((a, b) => Math.hypot(a.pos[0] - me.pos[0], a.pos[2] - me.pos[2]) - Math.hypot(b.pos[0] - me.pos[0], b.pos[2] - me.pos[2]))].slice(0, 5).map(c => c.view.root) } });
   else blur.render(scene, cam, amount, drops, U.uTime.value, LEVELS[lv], [8, 12, 16][quality], quality > 1 ? world.light.far : null);
   if (mirOn) rear.show($('mirror')); }
 function frame(now) {
