@@ -1,7 +1,7 @@
 // Messmodus: ?bench=1 fährt feste Kamerafahrten ab und zeigt Bildzeiten, Zeichenaufrufe, Dreiecke und GPU-Zeit.
 //   &gfx=0..3   Grafikstufe (Niedrig, Mittel, Hoch, Ultra), sonst Ultra
 //   &ort=hochwald oder &ort=stadt   nur diesen Ort messen, sonst beide nacheinander
-//   &ohne=flakes,...   einzelne Effekte weglassen, um ihren Preis zu messen: flakes, blur
+//   &ohne=flakes,...   einzelne Effekte weglassen, um ihren Preis zu messen: flakes, blur, haze
 // Jede Messung zeichnet dieselben Bilder: feste Zeitschritte, fester Zufall, Autos auf Schienen, volle Auflösung ohne Anpassung.
 // Eigene Einstellungen und Spielstand werden weder gelesen noch verändert.
 const q = new URLSearchParams(globalThis.location?.search ?? ''), TIERS = ['Niedrig', 'Mittel', 'Hoch', 'Ultra'];
