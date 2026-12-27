@@ -55,6 +55,7 @@ Test: `node test/online.cjs [ordner] [abbruch|strecke|welt]` (Anleitung im Datei
 | `js/air.js` | Himmel und Dunst nach Rayleigh, Mie und Ozon (`HAZE` = Dunstdichte) |
 | `js/light.js` | Sonnenstand `SUN`, Belichtung `EXPOSURE`, drei Schattenstufen, Bergschatten, Licht je Wetter |
 | `js/props.js` | Tribüne, Boxen, Brücken, Masten, Felsen |
+| `js/models.js`, `models/`, `textures/` | Fertige Felsen, Stadtmöbel, Menschen und Fototexturen; Quellen und Lizenzen in [textures/README.md](textures/README.md) |
 | `js/plants.js` | Bäume und Gras, nah als Modell, fern als Bild |
 | `js/cars.js`, `js/carstats.js` | Fahrwerte der fünf Autos, gemessene Statistik (nach Änderungen `node tools/carstats.mjs`) |
 | `js/bodies.js`, `js/carshape.js` | Maße der Straßenautos und die Rechenregel, die daraus Flächen macht |

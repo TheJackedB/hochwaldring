@@ -71,15 +71,16 @@ export function makeSurfaces(r, size = 1024) {
   const pass = (m, t, k = 0) => { q.material = m; r.setRenderTarget(t, k); r.render(scene, cam); }, D = dm.uniforms;
   const measure = () => { D.mode.value = 0; pass(dm, small); r.readRenderTargetPixels(small, 0, 0, 64, 64, buf); let s = 0; for (let i = 0; i < buf.length; i += 4) s += buf[i] * .2126 + buf[i + 1] * .7152 + buf[i + 2] * .0722; return s / (64 * 64) / 255 * 2; };
   const guard = f => { const old = r.getRenderTarget(), sh = r.shadowMap.needsUpdate; r.shadowMap.needsUpdate = false; try { return f(); } finally { r.setRenderTarget(old); r.shadowMap.needsUpdate = sh; } };
-  const G = GAIN[size], paint = () => { for (let k = 0; k < N; k++) { L.value = k; D.gain.value = G[k]; pass(hm, hr); for (const [t, m] of [[A, 1], [B, 2]]) { D.mode.value = m; t.texture.generateMipmaps = k === N - 1; pass(dm, t, k); } } };
+  const G = GAIN[size], paint = (skip = []) => { for (let k = 0; k < N; k++) { if (skip.includes(k)) continue; L.value = k; D.gain.value = G[k]; pass(hm, hr); for (const [t, m] of [[A, 1], [B, 2]]) { D.mode.value = m; t.texture.generateMipmaps = k === N - 1; pass(dm, t, k); } } };
   const shots = Object.keys(PHOTO).map(k => [k, photo(k, size)]);
   // Fotos über die gerechneten Schichten legen; Mipmaps erst mit dem letzten Bild
   const develop = l => { const C = cm.uniforms; l.forEach(([k, [c, n, h]], i) => { C.c.value = c; C.n.value = n; C.h.value = h; C.rep.value = PHOTO[k]; for (const [t, m] of [[A, 1], [B, 2]]) { C.mode.value = m; t.texture.generateMipmaps = i === l.length - 1; pass(cm, t, LAYER[k]); } for (const t of [c, n, h]) t.dispose(); }); };
   const free = () => { for (const t of [hr, small, hm, dm, cm, q.geometry]) t.dispose(); };
   const compiled = guard(() => { const s2 = new THREE.Scene().add(new THREE.Mesh(q.geometry, hm), new THREE.Mesh(q.geometry, dm), new THREE.Mesh(q.geometry, cm)); r.setRenderTarget(hr); return compile(r, s2, cam); });
   return { A: A.texture, B: B.texture, draw: async () => {
-    await compiled; guard(paint); const got = Promise.all(shots.map(async ([k, p]) => [k, await p])).then(l => { l = l.filter(e => e[1]); if (l.length) guard(() => develop(l)); free(); });
-    await Promise.race([got, new Promise(ok => setTimeout(ok, 6000))]); // langsames Netz: losfahren, die Fotos kommen nach
+    // Erst die Fotos, dann nur die übrigen Schichten rechnen. Langsames Netz: alles rechnen und losfahren, die Fotos kommen nach
+    await compiled; const got = Promise.all(shots.map(async ([k, p]) => [k, await p])).then(l => l.filter(e => e[1])), l = await Promise.race([got, new Promise(ok => setTimeout(ok, 4000))]);
+    guard(() => { paint(l?.map(e => LAYER[e[0]])); if (l?.length) develop(l); }); if (l) free(); else got.then(l => { if (l.length) guard(() => develop(l)); free(); });
   }, check: () => { const c = guard(() => G.map((g, k) => { L.value = k; pass(hm, hr); D.gain.value = 1; const m = measure(); D.gain.value = g; return { mean: measure(), gain: ALBEDO[k] / m }; })); free(); return c; } };
 }
 // Shader übersetzen, ohne auf sie zu warten; das Versprechen ist erfüllt, wenn sie bereit sind
