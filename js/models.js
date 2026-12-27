@@ -15,7 +15,7 @@ export function read(b) {
 }
 const FOLK = 8;
 const late = (p, ms = 6000) => Promise.race([p, new Promise(ok => setTimeout(ok, ms))]).catch(() => null); // fehlt eine Datei, bleiben die gebauten Formen
-const load = f => late(fetch(`./models/${f}.bin?v=1`).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).then(read));
+const load = f => late(fetch(`./models/${f}.bin?v=2`).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).then(read));
 const pic = (f, srgb) => late(new THREE.TextureLoader().loadAsync(`./textures/${f}.webp?v=1`).then(t => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }));
 const [rocks, street, sc, sm, folk, ...skins] = await Promise.all([load('rocks'), ...(OPEN ? [load('street'), pic('street_c', true), pic('street_m'), load('people'), ...Array.from({ length: FOLK }, (_, i) => pic('person' + i, true))] : [])]);
 // Felsen: Form vom Scan, Oberfläche aus js/pbr.js

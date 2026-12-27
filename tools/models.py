@@ -16,13 +16,13 @@ from PIL import Image
 ROCKS = ['boulder_01', 'namaqualand_boulder_02', 'namaqualand_boulder_05', 'rock_face_02', 'rock_07']
 # Name im Spiel: Modell, Auswahl der Teile, Dreiecke, Kachel, Drehung um die Hochachse in Grad
 STREET = {
-    'hydrant': ('fire_hydrant', r'^fire_hydrant(?!.*(aged|chain))', 1500, 0, 0),
-    'bin': ('metal_trash_can', r'^metal_trash_can(?!.*(rust|lid))', 1100, 1, 0),
-    'box': ('utility_box_02', r'.', 900, 2, 0),
+    'hydrant': ('fire_hydrant', r'^fire_hydrant(?!.*(aged|chain))', 800, 0, 0),
+    'bin': ('metal_trash_can', r'^metal_trash_can(?!.*(rust|lid))', 600, 1, 0),
+    'box': ('utility_box_02', r'.', 500, 2, 0),
     'bench': ('painted_wooden_bench', r'.', 1300, 3, 0),
-    'bag': ('trashbag', r'.', 500, 4, 0),
-    'chair': ('outdoor_table_chair_set_01', r'_chair_01$', 1100, 5, 0),
-    'table': ('outdoor_table_chair_set_01', r'_table$', 900, 6, 0),
+    'bag': ('trashbag', r'.', 300, 4, 0),
+    'chair': ('outdoor_table_chair_set_01', r'_chair_01$', 480, 5, 0),
+    'table': ('outdoor_table_chair_set_01', r'_table$', 380, 6, 0),
 }
 TILE = 512
 
@@ -81,7 +81,7 @@ def write(path, parts):
 def main(src, dst, tex):
     rocks = []
     for k, name in enumerate(ROCKS):
-        p, n, t = load(src, name, '.', 1500, True)
+        p, n, t = load(src, name, '.', 900, True)
         p -= (p.min(0) + p.max(0)) / 2
         p /= np.abs(p[:, [0, 2]]).max() / 1.15
         rocks.append((f'r{k}', *weld(p, n, t * 0)))

@@ -188,7 +188,7 @@ def reduce(parts, far):
         me.validate()
         ob = bpy.data.objects.new('m', me)
         bpy.context.collection.objects.link(ob)
-        share = (900, 60, 260)[i] if far and i < 3 else (3600, 700)[i] if i < 2 else len(f)  # Dreiecke; Haar nah und Körper bleiben ganz
+        share = (560, 60, 160)[i] if far and i < 3 else (2000, 260, 1100)[i] if i < 3 else len(f)  # Dreiecke; der Körper bleibt ganz
         if share < len(f):
             m = ob.modifiers.new('d', 'DECIMATE')
             m.ratio = share / len(f)

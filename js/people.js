@@ -36,7 +36,7 @@ void walk(inout vec3 P,inout vec3 N){float arm=step(.75,abs(jw.x)),am=pa.y,sit=s
 #define TURN(Y,Z,A) {float an=A,ca=cos(an),sa=sin(an),y=P.y-(Y),z=P.z-(Z);P.yz=vec2(y*ca-z*sa+(Y),y*sa+z*ca+(Z));N.yz=vec2(N.y*ca-N.z*sa,N.y*sa+N.z*ca);}
 vec2 ph=pa.x+vec2(0.,3.14159),w=.5*vec2(jw.w+jw.y,jw.w-jw.y);if(jw.x<0.)w=w.yx;float one=jw.x>0.?ph.x:ph.y;
 if(arm<.5){TURN(uLeg.z,uLeg.w,jw.z*((.12+.95*max(0.,cos(one)))*am+sit*1.5))TURN(uLeg.x,uLeg.y,dot(w,-sin(ph)*.43*am-sit*1.5))}
-else{float up=talk*(jw.x>0.?.5+.35*sin(pa.x*1.7):.15);TURN(uArm.z,uArm.w,-jw.z*(.14+.2*am+up*1.9+sit*1.05+pa.w*1.2))TURN(uArm.x,uArm.y,dot(w,sin(ph)*.36*am-up*.5-sit*.3-pa.w*1.4))}
+else{float up=talk*(jw.x>0.?.5+.35*sin(pa.x*1.7):.15);TURN(uArm.z,uArm.w,-jw.z*(.14+.2*am+up*1.9+sit*.55+pa.w*1.2))TURN(uArm.x,uArm.y,dot(w,sin(ph)*.36*am-up*.5-sit*.3-pa.w*1.4))}
 P.y+=abs(cos(pa.x))*.03*am-sit*(uLeg.x-.54);}`;
 function crowd({ near, far, map }, n) {
   const [a, b, c, d, e, f, g, h] = near.userData.joints, U = { uLeg: { value: new THREE.Vector4(a, b, c, d) }, uArm: { value: new THREE.Vector4(e, f, g, h) } };
@@ -53,7 +53,7 @@ export class People {
     for (const t of tables) M.block({ x: t.seats.reduce((q, s) => q + s.x, 0) / t.seats.length, z: t.seats.reduce((q, s) => q + s.z, 0) / t.seats.length, r: 1 }, 5);
     this.M = M; this.signals = signals; const r = this.r = rng(Date.now() & 65535), col = a => new THREE.Color(a[r() * a.length | 0]).multiplyScalar(.75 + r() * .45); this.seats = tables.flatMap(t => t.seats.map(s => ({ ...s, y: t.y }))); 
     // nets: erst alle feinen, dann alle einfachen Figuren für die Ferne
-    if (FIGURES) { const l = FIGURES.map(f => crowd(f, COUNT + SIT)); this.nets = [...l.map(m => m[0]), ...l.map(m => m[1])]; this.far = 24; } else { this.nets = [0, 1, 2, 3, 4, 5].map(k => { const m = bodies(figure(k % 3, k > 2), COUNT + SIT); m.castShadow = k < 3; return m; }); this.far = 45; } scene.add(...this.nets); const K = this.kinds = this.nets.length / 2, tint = () => new THREE.Color().setHSL(r(), .22, .5).multiplyScalar(1.1 + r() * .9);
+    if (FIGURES) { const l = FIGURES.map(f => crowd(f, COUNT + SIT)); this.nets = [...l.map(m => m[0]), ...l.map(m => m[1])]; this.far = 18; } else { this.nets = [0, 1, 2, 3, 4, 5].map(k => { const m = bodies(figure(k % 3, k > 2), COUNT + SIT); m.castShadow = k < 3; return m; }); this.far = 45; } scene.add(...this.nets); const K = this.kinds = this.nets.length / 2, tint = () => new THREE.Color().setHSL(r(), .22, .5).multiplyScalar(1.1 + r() * .9);
     this.items = Array.from({ length: COUNT + SIT }, (_, i) => ({ k: FIGURES ? i * 3 % K : i % 5 < 2 ? 0 : i % 5 < 4 ? 1 : 2, c1: FIGURES ? tint() : col(TOPS), c2: col(LEGS), c3: col(SKIN), h: FIGURES ? .96 + r() * .08 : .93 + r() * .14, v: 1.15 + r() * .55, x: 0, z: 0, y: 0, vx: 0, vz: 0, yaw: 0, ph: r() * 6, am: 0, on: false, pose: 0, scare: 0, chair: i >= COUNT })); for (const o of this.items) if (!FIGURES && o.k === 1) o.h *= .95;
     this.m4 = new THREE.Matrix4(); this.p = new THREE.Vector3(); this.q = new THREE.Quaternion(); this.s = new THREE.Vector3(); this.up = new THREE.Vector3(0, 1, 0); this.tick = 0; this.edges = new Set(M.edges.filter(e => e.kind === 'city').flatMap(e => [e.a.id + e.b.id, e.b.id + e.a.id]));
   }
