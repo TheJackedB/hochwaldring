@@ -49,8 +49,9 @@ export class Car {
   // Größter sinnvoller Lenkwinkel bei Tempo v: Ackermann am Griplimit plus Schräglauf
   steerLimit(v) {
     const vv = Math.max(v * v, 20), mu = this.spec.mu * this.grip;
-    const ay = mu * G + mu * 0.5 * RHO * this.spec.cla * vv / this.spec.m;
-    return clamp((this.spec.a + this.spec.b) * ay / vv + 0.03, 0.04, 0.55);
+    const grip = mu * G + mu * 0.5 * RHO * this.spec.cla * vv / this.spec.m, max = this.spec.steerAy;
+    const ay = max ? Math.min(grip, max) : grip, slip = max ? 0.03 * Math.min(1, 60 / v) : 0.03;
+    return clamp((this.spec.a + this.spec.b) * ay / vv + slip, max ? 0.008 : 0.04, 0.55);
   }
   shift(d) {
     let g = this.gear + d;

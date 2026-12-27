@@ -7,7 +7,7 @@ import { WEATHER, cleanWeather, waterLevel } from './weather.js';
 import { U, Mirror, CarCube, Precip } from './gfx.js';
 import { Driver } from './ai.js';
 import { makeCar, ghostCar, FINISH } from './carmodel.js';
-import { CARS, carById, cleanCar, shownCars } from './cars.js';
+import { CARS, carById, cleanCar, shownCars, VARIANTS, setVariant } from './cars.js';
 import { STATS } from './carstats.js';
 import { Flames } from './flames.js';
 import { buildWorld, Effects } from './world.js';
@@ -54,7 +54,7 @@ let quality = 2; const basePr = () => Math.min(devicePixelRatio, 2, Math.max(1, 
 let pr = basePr();
 const size = () => { renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }; addEventListener('resize', () => { pr = basePr(); size(); }); size();
 
-const set = { mode: 'race', diff: '1', laps: '3', car: 'm2', abs: true, tc: true, auto: true, steerAid: true, esp: true, blur: !matchMedia('(prefers-reduced-motion: reduce)').matches, color: 0, vol: 60, mb: 50, cam: 0, name: '', fill: true, mir: true, fps: true, navi: true, line: true, voice: false, hud: 100, weather: 'dry', far: 100, netkind: 'race', gfx: '2', last: 'hochwald', track: TRACK.id, ...store.get('set', {}) };
+const set = { mode: 'race', diff: '1', laps: '3', car: 'm2', abs: true, tc: true, auto: true, steerAid: true, esp: true, blur: !matchMedia('(prefers-reduced-motion: reduce)').matches, color: 0, vol: 60, mb: 50, cam: 0, name: '', fill: true, mir: true, fps: true, navi: true, line: true, voice: false, hud: 100, weather: 'dry', far: 100, netkind: 'race', gfx: '2', last: 'hochwald', track: TRACK.id, ...store.get('set', {}) }; setVariant(set.variant);
 // Einmalig: wer schon gespielt hat, bekommt die neue höchste Stufe
 if (!set.gfxV) { if (store.get('set', null)) set.gfx = '3'; set.gfxV = 1; store.set('set', set); }
 if (!career.has(set.car)) set.car = 'm2'; let view = null;
@@ -85,7 +85,7 @@ const party = () => OPEN && !!net?.players.length, together = () => !!race || pa
 // Bauart zuweisen: Modell, Fahrwerte und Tempoprofil der KI für das aktuelle Wetter
 // Upgrades gelten offline; auf „Legende“ fahren auch die Gegner voll ausgebaut
 const clear = () => wx.type === 'dry' && !NIGHT, upsOf = (c, id) => race ? null : c.me ? career.ups[id] : conf().diff === 3 ? FULL : null;
-let paces = {}; const setCar = (c, id) => { id = cleanCar(id); const u = upsOf(c, id), spec = tune(carById(id).spec, u); c.view.model(id); c.car.use(spec); c.car.pace = paces[wx.type + id + (u ? UPS.map(o => u[o.id] ?? 0).join('') : '')] ??= speedProfile(T, WEATHER[wx.type].plan, spec); for (const m of c.view.lampM) m.emissiveIntensity = clear() ? 1.6 : 5; };
+let paces = {}; const setCar = (c, id) => { id = cleanCar(id); const u = upsOf(c, id), spec = tune(carById(id).spec, u); c.view.model(id); c.car.use(spec); c.car.pace = paces[wx.type + id + (id === 'lambo' ? carById(id).variant : '') + (u ? UPS.map(o => u[o.id] ?? 0).join('') : '')] ??= speedProfile(T, WEATHER[wx.type].plan, spec); for (const m of c.view.lampM) m.emissiveIntensity = clear() ? 1.6 : 5; };
 
 // Offene Welt: andere Strecke unterlegen (Rennen oder Weg zum Ziel); Ideallinie, Navi und Tempoprofile ziehen mit
 function useRoute(t) { T = navi.T = t; navi.corners = findCorners(t); navi.said = null; roam.navi = navi; paces = {}; for (const c of cars) setCar(c, c.car.spec.id ?? 'm2'); }
@@ -272,7 +272,7 @@ function camera(dt) {
   else { cam.clearViewOffset(); const sy = Math.sin(yaw), cy = Math.cos(yaw);
     if (set.cam === 2) { cam.position.set(x + sy * .55, y + 1.2 + k.gradF * .55, z + cy * .55); const p = Math.atan(k.gradF) - k.pitch * .7; const ly = yaw + look.yaw, cl = Math.cos(look.yaw); LK.set(cam.position.x + Math.sin(ly) * 10, cam.position.y + p * 10 * cl - .35 + look.pitch * 6, cam.position.z + Math.cos(ly) * 10); cam.up.set(cy * Math.sin(-k.roll * .6), 1, -sy * Math.sin(-k.roll * .6)); cam.lookAt(LK); cam.up.set(0, 1, 0); fov = 66 + v * .3; }
     else { const fast = Math.min(1, v / 75), far = (set.cam ? 8.8 : 6.6) - fast * .9, hi = Math.max(.45, (set.cam ? 2.95 : 2.05) + fast * .25 - look.pitch * 1.6), dir = v > 4 && k.u > 0 ? lerpA(yaw, Math.atan2(k.vx, k.vz), .45) : yaw; if (!camPos) camYaw = dir; camYaw = lerpA(camYaw, dir, 1 - Math.exp(-dt * 7)); camAx += (clamp(k.ax * .03, -.2, .4) - camAx) * (1 - Math.exp(-dt * 2.5)); const d = far + camAx, ly = camYaw + look.yaw, ah = 6 * Math.max(0, 1 - Math.abs(look.yaw) / 1.2), g = clamp(G.grade, 0, .5) * (Math.sin(ly) * G.tx + Math.cos(ly) * G.tz); let ty = y + hi - g * d; if (OPEN) ty = Math.max(ty, M.land(x - Math.sin(ly) * d, z - Math.cos(ly) * d) + .7); camPos = camPos == null ? ty : camPos + (ty - camPos) * (1 - Math.exp(-dt * 14)); if (OPEN) camPos = Math.max(camPos, M.land(x - Math.sin(ly) * d, z - Math.cos(ly) * d) + .35); cam.position.set(x - Math.sin(ly) * d, camPos, z - Math.cos(ly) * d); cam.lookAt(LK.set(x + Math.sin(ly) * ah, y + 1.05 + g * ah + Math.max(0, look.pitch) * 1.5, z + Math.cos(ly) * ah)); fov = 58 + v * .42; }
-    if (set.blur && v > 28) { const q = (v - 28) / 50 * .022, n = performance.now() * .001; cam.position.y += Math.sin(n * 71) * q * .6 + Math.sin(n * 113) * q * .5; cam.position.x += Math.sin(n * 89) * q * .6; }
+    if (set.blur && v > 28) { const q = (Math.min(v, 130) - 28) / 50 * .022, n = performance.now() * .001; cam.position.y += Math.sin(n * 71) * q * .6 + Math.sin(n * 113) * q * .5; cam.position.x += Math.sin(n * 89) * q * .6; }
     if (shake > .02) { cam.position.x += (Math.random() - .5) * shake * .3; cam.position.y += (Math.random() - .5) * shake * .3; } }
   if (state !== 'menu' && !shop) fov = cam.fov + (Math.min(fov, 92) - cam.fov) * (1 - Math.exp(-dt * 6)); if (Math.abs(cam.fov - fov) > .02) { cam.fov = fov; cam.updateProjectionMatrix(); }
   me.view.root.visible = state === 'menu' || !!shop || set.cam !== 2;
@@ -309,14 +309,17 @@ for (const b of tabs) b.onclick = () => { openTab(b.dataset.tab); form.scrollTop
 function goTrack(id) { if (OPEN && id !== WORLD.id && mode === 'roam' && state !== 'menu') roam.save(me.car); set.track = id === WORLD.id ? id : cleanTrack(id); id = set.track; store.set('set', set); const l = document.createElement('div'); l.id = 'load'; l.textContent = `${id === WORLD.id ? WORLD.name : trackById(id).name} wird gebaut …`; document.body.append(l); setTimeout(() => location.reload(), 30); }
 // Wertetabelle: gemessen mit der Fahrphysik (tools/carstats.mjs). Der Balken vergleicht mit den anderen Autos, voll ist der Bestwert
 const de = (v, n) => v.toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n }), ROWS = [['Beschleunigung 0–100', 't100', 's', 1, -1], ['Durchzug 0–200', 't200', 's', 1, -1], ['Topspeed', 'vmax', 'km/h', 0, 1], ['Bremsweg 200–0', 'brake', 'm', 0, -1], ['Handling, Einlenken', 'turn', 's', 2, -1], ['Kurvenhalt 100 km/h', 'g100', 'g', 2, 1], ['Kurvenhalt 200 km/h', 'g200', 'g', 2, 1], ['Halt im Gras', 'off', '%', 0, 1], ['Leistung', 'ps', 'PS', 0, 1], ['Drehmoment', 'nm', 'Nm', 0, 1], ['Gewicht', 'kg', 'kg', 0, -1]];
-const stat = (id, k) => k === 'off' ? carById(id).spec.offroad * 100 : STATS[id][k];
-const tuned = {}, upStats = id => { const u = career.ups[id]; if (!UPS.some(o => u[o.id])) return null; return tuned[id + UPS.map(o => u[o.id]).join('')] ??= measure(tune(carById(id).spec, u)); };
+const statKey = id => id === 'lambo' && carById(id).variant !== 'schwarz' ? `lambo_${carById(id).variant}` : id, stat = (id, k) => k === 'off' ? carById(id).spec.offroad * 100 : STATS[statKey(id)][k];
+const tuned = {}, upStats = id => { const u = career.ups[id]; if (!UPS.some(o => u[o.id])) return null; return tuned[statKey(id) + UPS.map(o => u[o.id]).join('')] ??= measure(tune(carById(id).spec, u)); };
 function showCar(id) {
-  const c = carById(id); $('carname').textContent = c.name; $('carinfo').textContent = `${c.engine}, Rennversion`; $('carcredit').hidden = !MODELS[id]; $('carcredit').innerHTML = MODELS[id]?.credit ?? ''; $('carplus').textContent = c.plus; $('carminus').textContent = c.minus;
+  const c = carById(id); $('carname').textContent = c.name; $('carinfo').textContent = `${c.engine}, Rennversion`; $('carcredit').hidden = !MODELS[id]; $('carcredit').innerHTML = MODELS[id]?.credit ?? ''; $('carplus').textContent = (id === 'lambo' && VARIANTS[c.variant].plus) || c.plus; $('carminus').textContent = c.minus;
   $('carstats').innerHTML = statRows(id);
+  $('variants').innerHTML = id === 'lambo' ? Object.entries(VARIANTS).map(([k, v]) => `<button type="button" class="alt" data-var="${k}" aria-pressed="${k === c.variant}"><i style="background:${v.lack.c}"></i>${v.name}<small>${v.text}</small></button>`).join('') : '';
 }
+// Lackierung des Aventador: sie bestimmt Farbe und Fahrwerte, eigener Lack wird dabei ersetzt
+$('variants').onclick = e => { const v = e.target.closest('[data-var]')?.dataset.var; if (!v) return; set.variant = v; store.set('set', set); setVariant(v); if (career.paint.lambo) { delete career.paint.lambo; career.commit(); } showCar('lambo'); if (view === 'lambo') { setCar(me, 'lambo'); paintMe('lambo'); } $('variants').querySelector(`[data-var=${v}]`)?.focus(); };
 function statRows(id) {
-  const up = upStats(id); return ROWS.map(([label, k, unit, n, dir]) => { const all = shownCars(o => o === id || career.has(o)).map(o => stat(o.id, k)), v0 = stat(id, k), v = up?.[k] ?? v0, lo = Math.min(...all), hi = Math.max(...all), q = hi === lo ? 1 : dir > 0 ? (v - lo) / (hi - lo) : (hi - v) / (hi - lo); return `<tr${q >= 1 ? ' class="top"' : ''}><th scope="row">${label}</th><td><i style="width:${22 + 78 * clamp(q, 0, 1)}%"></i></td><td${v !== v0 ? ' class="better"' : ''}>${de(v, n)} ${unit}</td></tr>`; }).join('') + `<tr><th scope="row">Runde Hochwaldring, Serie</th><td colspan="2">${fmt(STATS[id].lap).slice(0, -2)}</td></tr>`;
+  const up = upStats(id); return ROWS.map(([label, k, unit, n, dir]) => { const all = shownCars(o => o === id || career.has(o)).map(o => stat(o.id, k)), v0 = stat(id, k), v = up?.[k] ?? v0, lo = Math.min(...all), hi = Math.max(...all), q = hi === lo ? 1 : dir > 0 ? (v - lo) / (hi - lo) : (hi - v) / (hi - lo); return `<tr${q >= 1 ? ' class="top"' : ''}><th scope="row">${label}</th><td><i style="width:${22 + 78 * clamp(q, 0, 1)}%"></i></td><td${v !== v0 ? ' class="better"' : ''}>${de(v, n)} ${unit}</td></tr>`; }).join('') + `<tr><th scope="row">Runde Hochwaldring, Serie</th><td colspan="2">${fmt(STATS[statKey(id)].lap).slice(0, -2)}</td></tr>`;
 }
 for (const n of ['mode', 'car', 'diff', 'laps', 'color', 'weather', 'gfx', 'netkind']) { const e = [...form.elements].find(x => x.name === n && x.value === String(set[n])); if (e) e.checked = true; } for (const n of ['abs', 'tc', 'auto', 'steerAid', 'esp', 'blur', 'mir', 'fps', 'navi', 'line', 'voice']) $(n).checked = set[n]; $('nm').value = set.name; $('fill').checked = set.fill;
 const showMix = mixer(set, snd, () => store.set('set', set), v => navi.speak('Rechts, mittel', v));
