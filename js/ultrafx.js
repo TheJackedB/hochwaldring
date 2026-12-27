@@ -27,6 +27,7 @@ export class UltraFx {
   burst(x, y, z, vx, vz, n, up = 3) { for (let i = 0; i < n; i++) { const s = this.st[this.si++ % NS], a = Math.random() * 6.283, q = Math.random() * 5; s.l = .25 + Math.random() * .6; s.p = [x, y, z]; s.v = [vx + Math.cos(a) * q, Math.random() * up + .4, vz + Math.sin(a) * q]; } }
   update(dt, cam, active, type, height) {
     this.spot.intensity = NIGHT ? type === 'snow' ? 45 : 115 : type === 'dry' ? 0 : 24; { const r = this.cars[0].view.root; this.head.position.copy(r.position); this.head.quaternion.copy(r.quaternion); } if (!this.on) return; const dry = type === 'dry' && !NIGHT, C = cam.position; this.n = 0; this.glow.material.uniforms.h.value = this.leaves.material.uniforms.h.value = height / (2 * Math.tan(cam.fov * Math.PI / 360)); this.leaves.visible = dry && TRACK.theme === 'wald'; this.leaves.material.uniforms.cam.value.copy(C); this.cm.uniforms.k.value = type === 'dry' ? .035 : type === 'rain' ? .16 : .1; 
+    this.hot.length = 0;
     this.cars.forEach((c, i) => {
       const vis = active.includes(c), S = c.fxs, k = c.car; for (const m of this.cones[i]) m.visible = vis && !dry; for (const o of c.rings) o.visible = vis; if (!vis || !c.pos) return; const [x, y, z, yaw] = c.pos, s = Math.sin(yaw), q = Math.cos(yaw), at = (l, h, f) => [x + s * f + q * l, y + h - k.gradF * f, z + q * f - s * l];
       const dx = C.x - x, dz = C.z - z, D = Math.hypot(dx, dz) || 1, facing = (dx * s + dz * q) / D, br = c.brake > .05;
@@ -35,6 +36,8 @@ export class UltraFx {
       if (!dt) return;
       // Bremsen: Wärme aus Bremsdruck mal Tempo, Abkühlung im Fahrtwind
       S.heat = Math.min(1, Math.max(0, S.heat + dt * ((c.brake ?? 0) * k.speed * .017 - S.heat * (.16 + k.speed * .003) - (dry ? 0 : S.heat * .25)))); const g = Math.max(0, S.heat - .22) / .78; c.heatM[0].color.setRGB(2.8 * g ** 1.3, .5 * g ** 2.4, .05 * g ** 4); c.heatM[1].color.copy(c.heatM[0].color).multiplyScalar(.55);
+      // Heiße Luft: Fahne hinter dem Auspuff (im Stand steigt sie auf), Bremsen ab dunkler Glut. Nur nah genug, um sie zu sehen
+      if (D < 30) { const wind = Math.min(1, k.speed / 45), force = (.45 + .55 * k.thr) * (1 - .45 * wind) + (c.fl?.on > 0 ? .5 : 0); for (const l of [-1, 1]) { const e = P.ex.filter(p => p[0] * l >= 0); if (e.length) this.hot.push([...at(e.reduce((a, p) => a + p[0], 0) / e.length, e[0][1] + .28 - .14 * wind, e[0][2] - .3 - .35 * wind), .42 + .2 * wind, force]); } if (g > 0) for (const l of [-1, 1]) this.hot.push([...at(l * .86, .62, 1.35), .42, g * .9]); }
       // Funkenflug beim Hochschalten unter Last und beim Gaswegnehmen
       if ((k.gear > S.gear && k.gear > 1 && k.thr > .5) || (S.thr > .7 && k.thr < .3 && k.rpm > 5600)) { this.burst(...at(...P.ex[0]), k.vx * .8, k.vz * .8, 8, 1); } S.gear = k.gear; S.thr += (k.thr - S.thr) * Math.min(1, dt * 14);
       if (c.fl?.on > 0) for (const [l, h, f] of P.ex) this.add(at(l, h, f - .3), 1.5, .6, .16, 1.1 * c.fl.size + Math.random() * .4); // Lichthof der Auspuffflamme
@@ -45,5 +48,5 @@ export class UltraFx {
     let any = false; this.st.forEach((s, i) => { if (s.l <= 0) { if (this.sc[i * 6]) this.sc.fill(0, i * 6, i * 6 + 6); return; } any = true; s.l -= dt; s.v[1] -= 9.81 * dt; if (s.p[1] < this.floor && s.v[1] < 0) s.v[1] *= -.4; for (let j = 0; j < 3; j++) { s.p[j] += s.v[j] * dt; this.sp[i * 6 + j] = s.p[j]; this.sp[i * 6 + 3 + j] = s.p[j] - (s.v[j] - (j === 1 ? 0 : this.vel[j >> 1] * .8)) * .03; } const e = Math.min(1, Math.max(0, s.l) * 3); this.sc.set([7 * e, 3 * e, .8 * e, 2.5 * e, .7 * e, .1 * e], i * 6); });
     const me = this.cars[0]; this.floor = me.pos ? me.pos[1] + .02 : 0; this.vel = [me.car.vx, me.car.vz]; const a = this.sparks.geometry.attributes; a.position.needsUpdate = a.color.needsUpdate = true; this.sparks.visible = any;
   }
-  vel = [0, 0]; floor = 0;
+  vel = [0, 0]; floor = 0; hot = [];
 }

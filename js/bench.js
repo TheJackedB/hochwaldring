@@ -1,10 +1,12 @@
 // Messmodus: ?bench=1 fährt feste Kamerafahrten ab und zeigt Bildzeiten, Zeichenaufrufe, Dreiecke und GPU-Zeit.
 //   &gfx=0..3   Grafikstufe (Niedrig, Mittel, Hoch, Ultra), sonst Ultra
 //   &ort=hochwald oder &ort=stadt   nur diesen Ort messen, sonst beide nacheinander
+//   &ohne=flakes,...   einzelne Effekte weglassen, um ihren Preis zu messen: flakes, blur, haze, rauch, wellen
 // Jede Messung zeichnet dieselben Bilder: feste Zeitschritte, fester Zufall, Autos auf Schienen, volle Auflösung ohne Anpassung.
 // Eigene Einstellungen und Spielstand werden weder gelesen noch verändert.
 const q = new URLSearchParams(globalThis.location?.search ?? ''), TIERS = ['Niedrig', 'Mittel', 'Hoch', 'Ultra'];
 const city = q.get('ort') === 'stadt', gfx = /^[0-3]$/.test(q.get('gfx')) ? q.get('gfx') : '3';
+export const without = name => (q.get('ohne') ?? '').split(',').includes(name);
 export const BENCH = q.get('bench') === '1' ? { both: !q.has('ort'), more: q.has('folge'), city, gfx, track: city ? 'welt' : 'hochwald', set: { track: city ? 'welt' : 'hochwald', mode: city ? 'roam' : 'race', gfx, gfxV: 1, blur: true, mir: true, fps: false, voice: false, vol: 0, cam: 0 } } : null;
 if (BENCH) Date.now = () => 1; // Startwert für Verkehr und Fußgänger
 
@@ -68,13 +70,13 @@ export async function runBench(g) {
 
   const x = gl.getExtension('WEBGL_debug_renderer_info'), card = String(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)), soft = /swiftshader|llvmpipe|software|basic render/i.test(card);
   let all = { rows, hidden }; if (BENCH.more) try { const o = JSON.parse(decodeURIComponent(location.hash.slice(1))); all = { rows: [...o.rows, ...rows], hidden: o.hidden || hidden }; } catch { }
-  if (BENCH.both) { location.replace(`${location.pathname}?bench=1&gfx=${BENCH.gfx}&ort=stadt&folge=1#${encodeURIComponent(JSON.stringify(all))}`); return all; }
+  if (BENCH.both) { location.replace(`${location.pathname}?bench=1&gfx=${BENCH.gfx}&ort=stadt&folge=1${q.has('ohne') ? '&ohne=' + encodeURIComponent(q.get('ohne')) : ''}#${encodeURIComponent(JSON.stringify(all))}`); return all; }
   report(dom, all, { card, soft, tier: TIERS[+BENCH.gfx], w: gl.drawingBufferWidth, h: gl.drawingBufferHeight, timer: !!timer.x }); return all;
 }
 
 const COLS = [['Abschnitt', r => r.name], ['Bildzeit Mittel', r => de(r.mean) + ' ms'], ['1 % langsamste ab', r => de(r.p99) + ' ms'], ['Schlechteste', r => `${de(r.worst)} ms (Teil ${r.part})`], ['Rechenzeit Mittel', r => de(r.work, 2) + ' ms'], ['Rechenzeit max.', r => de(r.workMax, 2) + ' ms'], ['davon Prozessor', r => de(r.cpu, 2) + ' ms'], ['GPU-Zeit Mittel', r => r.gpu == null ? 'nicht verfügbar' : de(r.gpu, 2) + ' ms'], ['GPU-Zeit 99 %', r => r.gpuMax == null ? 'nicht verfügbar' : de(r.gpuMax, 2) + ' ms'], ['Draw Calls', r => de(r.calls, 0)], ['Dreiecke', r => de(r.tris / 1e6, 2) + ' Mio.'], ['Dreiecke max.', r => de(r.trisMax / 1e6, 2) + ' Mio.']];
 function report(dom, { rows, hidden }, m) {
-  const version = document.querySelector('meta[name=version]').content, head = `Messung ${version}, Stufe ${m.tier}, ${m.w} × ${m.h} Bildpunkte, ${m.card}`, warn = [m.soft && 'Achtung: Der Browser rechnet ohne Grafikkarte. Diese Werte zählen nicht.', hidden && 'Achtung: Das Fenster war zeitweise im Hintergrund. Bitte noch einmal messen.', !m.timer && 'Dieser Browser gibt keine GPU-Zeit heraus. In Chrome ist sie meist verfügbar; die Rechenzeit gilt trotzdem.'].filter(Boolean);
+  const version = document.querySelector('meta[name=version]').content, head = `Messung ${version}, Stufe ${m.tier}${q.get('ohne') ? ` ohne ${q.get('ohne')}` : ''}, ${m.w} × ${m.h} Bildpunkte, ${m.card}`, warn = [m.soft && 'Achtung: Der Browser rechnet ohne Grafikkarte. Diese Werte zählen nicht.', hidden && 'Achtung: Das Fenster war zeitweise im Hintergrund. Bitte noch einmal messen.', !m.timer && 'Dieser Browser gibt keine GPU-Zeit heraus. In Chrome ist sie meist verfügbar; die Rechenzeit gilt trotzdem.'].filter(Boolean);
   const text = [head, ...warn, ...rows.map(r => '\n' + COLS.map(([n, f]) => `${n}: ${f(r)}`).join('\n')), '', navigator.userAgent].join('\n');
   dom.style.cssText = 'position:fixed;inset:0;z-index:50;background:#fff;color:#14181c;overflow:auto;padding:28px clamp(18px,4vw,56px);font-variant-numeric:tabular-nums'; dom.textContent = '';
   const add = (tag, t, to = dom) => { const e = document.createElement(tag); if (t != null) e.textContent = t; to.append(e); return e; };
