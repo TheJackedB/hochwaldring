@@ -50,10 +50,12 @@ function farCar(d) {
   const pts = { head: [hx, hy, faceZ(hx, hy, 1) + .04], tail: [.7, d.tail.p.v[0][1] - .03, faceZ(.7, d.tail.p.v[0][1] - .03, -1) - .04], ex: d.exhaust.flatMap(([x, y]) => [[x, y, -Z1 - .05], [-x, y, -Z1 - .05]]) };
   return { geo, rim: rimFar(d.rim), rimM: M(d.rimCol, .22, .95), pts, plate: [d.plateY, -Z1 - .012], mats: { dark, chrome, glass: glassM, lamp: M(0xffffff, .22, .1, { ...decal, map: T.front, emissiveMap: T.frontE, emissive: 0xfff3d8, emissiveIntensity: 1.6 }), side: M(0xffffff, .5, .1, { map: T.side, side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }) }, tail: () => M(0xffffff, .3, 0, { ...decal, map: T.rear, emissiveMap: T.rearE, emissive: 0xff1a10, emissiveIntensity: .5 }) };
 }
-const kinds = {}, kind = id => MODELS[id] && !modelReady(id) ? kind('m2') : kinds[id] ??= MODELS[id] ? farModel(id) : BODIES[id] ? farCar(BODIES[id]) : { ...farBurger(), pts: burgerPts, plate: BURGER_PLATE };
+// Solange ein Modell noch lädt, steht der gerechnete M2 da (BODIES.m2). built: das fertige Modell oder null
+const built = id => MODELS[id] && modelReady(id) ? MODELS[id] : null;
+const kinds = {}, kind = id => { if (MODELS[id] && !modelReady(id)) id = 'm2'; return kinds[built(id) ? id : id + '~'] ??= built(id) ? farModel(id) : BODIES[id] ? farCar(BODIES[id]) : { ...farBurger(), pts: burgerPts, plate: BURGER_PLATE }; };
 // Blinker: Leuchten vorn, hinten und an den Spiegeln, je Seite ein Netz
 const amberM = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, .62, .005) }), amberG = {};
-const amber = (id, pts) => amberG[id] ??= [1, -1].map(s => { const b = MODELS[id] ? null : BODIES[id], [hx, hy, hz] = pts.head, [tx, ty, tz] = pts.tail, C = b && shape(b).C, l = [box(.2, .035, .05, s * hx, hy - .1, hz - .03), box(.2, .05, .05, s * tx, ty - .02, tz + .03)]; if (C) l.push(box(.12, .022, .02, s * 1.02, C.belt + .1, C.f - .335)); else l.push(box(.04, .06, .2, s * .98, hy, 0)); return joinGeo(l.map(g => g.toNonIndexed())); });
+const amber = (id, pts) => amberG[built(id) ? id : id + '~'] ??= [1, -1].map(s => { const b = built(id) ? null : BODIES[id], [hx, hy, hz] = pts.head, [tx, ty, tz] = pts.tail, C = b && shape(b).C, l = [box(.2, .035, .05, s * hx, hy - .1, hz - .03), box(.2, .05, .05, s * tx, ty - .02, tz + .03)]; if (C) l.push(box(.12, .022, .02, s * 1.02, C.belt + .1, C.f - .335)); else l.push(box(.04, .06, .2, s * .98, hy, 0)); return joinGeo(l.map(g => g.toNonIndexed())); });
 // Oberflächen aus der Lackierwerkstatt: Glanz, Metallic, Matt, Chrom. [Rauheit, Metall, Klarlack]; FLAKE: Stärke der Metallic-Flakes dazu
 export const FINISH = [['Glanz', null], ['Metallic', [.3, .78, 1]], ['Matt', [.72, .25, .02]], ['Chrom', [.07, 1, 1]]], FLAKE = [.35, 1, 0, 0], WHITE = new THREE.Color(1, 1, 1);
 // Tieferlegung in Metern je Auto: nur die Karosserie sinkt, die Räder bleiben auf der Straße
@@ -77,15 +79,15 @@ export function makeCar(color, accent, num, id = 'm2') {
     model(id) {
       // Fertige Modelle laden nach; bis dahin bleibt das bisherige Auto stehen
       view.want = id; if (MODELS[id] && !modelReady(id)) { view.ready = loadModel(id).then(() => { if (view.want === id) view.model(id); }).catch(e => console.warn('Modell nicht geladen', id, e)); if (id0) return; id = 'm2'; }
-      if (id === id0) return; id0 = view.id = id; shell.position.y = -(view.drop = DROP[id] ?? 0); for (const o of [...far, ...casts, ...(hi ?? [])]) o.removeFromParent(); shell.clear(); far = []; casts = []; hi = null; near = false;
-      const K = kind(id), sp = carById(id).spec, tail = K.tail(), mats = { ...K.mats, paint, acc, tail }, group = new THREE.Group(); view.pts = K.pts; { const b = MODELS[id] ?? BODIES[id], e = b?.exhaust ?? [[9, 0]], [p, q] = [e[0], e[1] ?? e[0]]; wear.uDim.value.set(sp.a, sp.b, b?.Z1 ?? 2.4, b ? 1 : 0); wear.uNew.value = MODELS[id] ? 1 : 0; wear.uEx.value.set(p[0], p[1], q[0], q[1]); } shell.add(group); far.push(group); amber(id, K.pts).forEach((g, i) => { ind[i].geometry = g; shell.add(ind[i]); });
+      const key = built(id) ? id : id + '~'; if (key === id0) return; id0 = key; view.id = id; shell.position.y = -(view.drop = DROP[id] ?? 0); for (const o of [...far, ...casts, ...(hi ?? [])]) o.removeFromParent(); shell.clear(); far = []; casts = []; hi = null; near = false;
+      const K = kind(id), sp = carById(id).spec, tail = K.tail(), mats = { ...K.mats, paint, acc, tail }, group = new THREE.Group(); view.pts = K.pts; { const b = built(id) ?? BODIES[id], e = b?.exhaust ?? [[9, 0]], [p, q] = [e[0], e[1] ?? e[0]]; wear.uDim.value.set(sp.a, sp.b, b?.Z1 ?? 2.4, b ? 1 : 0); wear.uNew.value = built(id) ? 1 : 0; wear.uEx.value.set(p[0], p[1], q[0], q[1]); } shell.add(group); far.push(group); amber(id, K.pts).forEach((g, i) => { ind[i].geometry = g; shell.add(ind[i]); });
       for (const k in K.geo) { const o = new THREE.Mesh(K.geo[k], mats[k]); o.receiveShadow = true; group.add(o); const s = new THREE.Mesh(K.geo[k], shadowM); if (['paint', 'glass', 'bun', 'patty'].includes(k)) { s.castShadow = true; shell.add(s); } } // Schatten kommt immer vom einfachen Modell
-      plate.map?.dispose(); plate.map = plateTex((MODELS[id] ?? BODIES[id])?.tag.split(' ')[0] ?? 'BUN', num); plate.needsUpdate = true; const pl = new THREE.Mesh(new THREE.PlaneGeometry(.52, .11), plate); pl.position.set(0, ...K.plate); pl.rotation.y = Math.PI; group.add(pl);
+      plate.map?.dispose(); plate.map = plateTex((built(id) ?? BODIES[id])?.tag.split(' ')[0] ?? 'BUN', num); plate.needsUpdate = true; const pl = new THREE.Mesh(new THREE.PlaneGeometry(.52, .11), plate); pl.position.set(0, ...K.plate); pl.rotation.y = Math.PI; group.add(pl);
       wheels.forEach((w, i) => { w.st.position.z = i < 2 ? sp.a : -sp.b; const lo = new THREE.Group(), t = new THREE.Mesh(tyreG, tyreM); lo.add(t, new THREE.Mesh(rimG, K.discM ?? discM), new THREE.Mesh(K.rim, K.rimM)); w.sp.add(lo); const s = new THREE.Mesh(tyreG, shadowM); s.castShadow = true; w.sp.add(s); far.push(lo); casts.push(s); });
       view.tailM.length = view.lampM.length = 0; view.tailM.push(tail); if (K.mats.lamp) view.lampM.push(K.mats.lamp);
     },
     // Detailstufe: wird vor jedem Durchgang (Hauptbild, Spiegel, Würfelkarte) gesetzt
-    setNear(on) { if (on === near) return; near = on; if (on && !hi) { const h = MODELS[id0] ? hiModel(id0, view, plate) : BODIES[id0] ? makeHi(view, BODIES[id0], plate) : hiBurger(view, plate); hi = h.list; view.tailM.push(h.tailE); view.coat(); } show(); },
+    setNear(on) { if (on === near) return; near = on; if (on && !hi) { const id = view.id, h = id0 === id && MODELS[id] ? hiModel(id, view, plate) : BODIES[id] ? makeHi(view, BODIES[id], plate) : hiBurger(view, plate); hi = h.list; view.tailM.push(h.tailE); view.coat(); } show(); },
     get near() { return near; } };
   view.model(id); view.coat(); view.ready ??= null; return view;
 }
